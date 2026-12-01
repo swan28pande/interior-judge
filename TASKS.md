@@ -1,7 +1,7 @@
 # Tasks
 
 Owners: **Swanand** (RoomRank-4B training), **Shammy** (frontier-VLM benchmark and evaluation), **Prajna** (real-photo dataset and human study).
-Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `[x]`, your name and the date.
+Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `[x]`, your name and the date. Rules for Claude agents: [CLAUDE.md](CLAUDE.md).
 
 ## Setup
 
