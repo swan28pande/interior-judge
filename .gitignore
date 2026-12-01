@@ -1,6 +1,9 @@
 .env
 .venv/
 __pycache__/
-data/
+data/*
+!data/real_interiors/
+data/real_interiors/replaced/
+data/real_interiors/unsplash_pending_download_pings.json
 results/raw/
 *.egg-info/
