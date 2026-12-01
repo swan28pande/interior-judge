@@ -53,18 +53,18 @@ The work splits into three streams that can start on day one. Streams 1 and 3 be
 
 | Stream | Owner | Experiments | Tasks | Hands off |
 | --- | --- | --- | --- | --- |
-| **1. Frontier-VLM benchmark and evaluation** | Shammy | E1, E2 judge runs, E4 evaluation | Run models one at a time with the `judge` pipeline; prompt and pairwise runs; calibration; rerun on real photos; score every RoomRank checkpoint with the same metrics | Best prompt and frontier rationales → Swanand; all result tables → paper |
-| **2. Real-photo dataset and human study** | Prajna | E2 data and twins, probe baseline | Rating form with the 4-item rubric; pilot ~50 photos × ~30 raters, then scale; human ceiling; photo twins; anchor banks (5 per level); CLIP/SigLIP + MLP probe baseline | Ratings CSV in `prepare-custom` format → Shammy and Swanand; twins, anchor banks and probe baseline → Swanand |
-| **3. RoomRank-4B training** | Swanand | E3, E4 training runs | Collect real interior photos (done: 146 photos, Open Images + Unsplash); build SA-BENCH pair and soft-label data; score-SFT baseline; train RoomRank and its ablations; SA-BENCH-only vs SA-BENCH + real models | Real photos → Prajna for rating; checkpoints → Shammy for evaluation |
+| **1. Frontier-VLM benchmark, evaluation and RoomRank-4B training** | Shammy | E1, E2 judge runs, E3, E4 | Run models one at a time with the `judge` pipeline; prompt and pairwise runs; calibration; rerun on real photos; on Colab: zero-shot Qwen3-VL-4B, score-SFT baseline, RoomRank and its ablations, SA-BENCH-only vs SA-BENCH + real models; score every checkpoint with the same metrics | All result tables and checkpoints → paper |
+| **2. Real-photo dataset and human study** | Prajna | E2 data and twins, probe baseline | Rating form with the 4-item rubric; pilot ~50 photos × ~30 raters, then scale; human ceiling; photo twins; anchor banks (5 per level); CLIP/SigLIP + MLP probe baseline | Ratings CSV in `prepare-custom` format → Shammy and Swanand; twins, anchor banks and probe baseline → Shammy |
+| **3. Training data and real-photo collection** | Swanand | E3, E4 training data | Collect real interior photos (done: 146 photos, Open Images + Unsplash); build SA-BENCH pair and soft-label data; SA-BENCH photo twins for training | Real photos → Prajna for rating; pairs, soft labels and twins → Shammy for training |
 
 **Shared rules so the streams fit together**
 
 - One rubric wording for human raters, frontier prompts and RoomRank (`prompts.py` is the single source).
 - One data format: manifests in `data/manifests/*.jsonl`, metrics only from `metrics.py`.
-- A fixed held-out real-photo test split, chosen by Stream 2 first and never trained on by Stream 3.
+- A fixed held-out real-photo test split, chosen by Stream 2 first and never trained on.
 - Weekly sync: each stream reports one table of numbers and one blocker.
 
-**Dependencies:** Shammy's E2 runs, Prajna's twin tests and Swanand's E4 models wait for the first rated real-photo batch. Until then Shammy and Swanand work on SA-BENCH, so no one is idle. Evaluation sits with Shammy and baselines with Prajna, so Swanand's stream is training only and the three loads are about equal.
+**Dependencies:** Shammy's E2 runs and E4 models and Prajna's twin tests wait for the first rated real-photo batch. Until then Shammy and Swanand work on SA-BENCH, so no one is idle. Shammy's training waits on Swanand's pair data and soft labels. (4B training moved from Stream 3 to Stream 1 on 2026-12-01.)
 
 ## Plan, deliverables and risks
 

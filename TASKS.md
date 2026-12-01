@@ -1,6 +1,6 @@
 # Tasks
 
-Owners: **Swanand** (RoomRank-4B training), **Shammy** (frontier-VLM benchmark and evaluation), **Prajna** (real-photo dataset and human study).
+Owners: **Swanand** (training data and real-photo collection), **Shammy** (frontier-VLM benchmark, evaluation and RoomRank-4B training), **Prajna** (real-photo dataset and human study).
 Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `[x]`, your name and the date. Rules for Claude agents: [CLAUDE.md](CLAUDE.md).
 
 ## Setup
@@ -9,7 +9,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [x] GitHub repo with collaborators: Swanand, 2026-11-30
 - [x] Pilot run on SA-BENCH (Gemini 3.8 Flash, scores and pairwise): Swanand, 2026-11
 
-## Stream 1: Frontier-VLM benchmark and evaluation (Shammy)
+## Stream 1: Frontier-VLM benchmark, evaluation and RoomRank-4B training (Shammy)
 
 - [x] E1: run 3–4 models on 200 SA-BENCH test images, one model at a time: Swanand, 2026-12-01. SRCC (ALL): Gemini 3.8 Flash 0.438, GPT-6 Luna 0.362, Qwen3.8 Flash 0.309, Claude Haiku 5.5 0.278; lighting ≈ 0 for all. `experiments/E1_sabench_frontier_stratified/`
 - [ ] E1: score-only vs evidence-first prompt
@@ -18,6 +18,15 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [ ] E2: rerun the best setup on the real photos
 - [ ] E4: score every RoomRank checkpoint with the same metrics
 - [ ] Hand the best prompt and frontier rationales to Swanand
+
+4B training moved here from Stream 3 on 2026-12-01 (Swanand's decision). Train on Colab from `Qwen/Qwen3-VL-4B-Instruct`; evaluate every 4B model the same way (vLLM on Colab + `judge run --exp`), including the zero-shot base.
+
+- [ ] Colab setup: Qwen3-VL-4B-Instruct, LoRA (PEFT), merge, vLLM server, `judge run --exp`
+- [ ] Zero-shot Qwen3-VL-4B baseline on the 200 E1 images
+- [ ] Score-SFT baseline
+- [ ] Train RoomRank-4B (order-symmetric loss, twin invariance loss, anchor-bank scoring)
+- [ ] E3 ablations: no symmetry loss, no twin loss, no anchor scoring; LoRA vs full fine-tune
+- [ ] E4: SA-BENCH-only vs SA-BENCH + real models
 
 ## Stream 2: Real-photo dataset and human study (Prajna)
 
@@ -30,14 +39,11 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [ ] CLIP/SigLIP + MLP probe baseline
 - [ ] Ratings CSV in `prepare-custom` format to Shammy and Swanand
 
-## Stream 3: RoomRank-4B training and real-photo collection (Swanand)
+## Stream 3: Training data and real-photo collection (Swanand)
 
 - [x] Collect real interior photos: 146 photos in `data/real_interiors/` (Open Images + Unsplash, 5 room types, `metadata.csv` with credits): Swanand, 2026-11-30
 - [ ] Register Unsplash downloads (68 pending, API limit 50/hour)
 - [ ] Hand the real photos to Prajna for rating
 - [ ] Build SA-BENCH pair data (same seed room, weighted by |ΔMOS|) and soft labels
-- [ ] Score-SFT baseline
-- [ ] Train RoomRank-4B (order-symmetric loss, twin invariance loss, anchor-bank scoring)
-- [ ] E3 ablations: no symmetry loss, no twin loss, no anchor scoring; LoRA vs full fine-tune
-- [ ] E4: SA-BENCH-only vs SA-BENCH + real models
-- [ ] Hand checkpoints to Shammy for evaluation
+- [ ] SA-BENCH photo twins for the twin-invariance training data
+- [ ] Hand pair data, soft labels and twins to Shammy for training
