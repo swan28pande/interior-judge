@@ -54,8 +54,8 @@ The work splits into three streams that can start on day one. Streams 1 and 3 be
 | Stream | Owner | Experiments | Tasks | Hands off |
 | --- | --- | --- | --- | --- |
 | **1. Frontier-VLM benchmark and evaluation** | Shammy | E1, E2 judge runs, E4 evaluation | Run models one at a time with the `judge` pipeline; prompt and pairwise runs; calibration; rerun on real photos; score every RoomRank checkpoint with the same metrics | Best prompt and frontier rationales → Swanand; all result tables → paper |
-| **2. Real-photo dataset and human study** | Prajna | E2 data and twins, probe baseline | Source CC0 or own photos stratified by room type and quality; rating form with the 4-item rubric; pilot ~50 photos × ~30 raters, then scale; human ceiling; photo twins; anchor banks (5 per level); CLIP/SigLIP + MLP probe baseline | Ratings CSV in `prepare-custom` format → Shammy and Swanand; twins, anchor banks and probe baseline → Swanand |
-| **3. RoomRank-4B training** | Swanand | E3, E4 training runs | Build SA-BENCH pair and soft-label data; score-SFT baseline; train RoomRank and its ablations; SA-BENCH-only vs SA-BENCH + real models | Checkpoints → Shammy for evaluation |
+| **2. Real-photo dataset and human study** | Prajna | E2 data and twins, probe baseline | Rating form with the 4-item rubric; pilot ~50 photos × ~30 raters, then scale; human ceiling; photo twins; anchor banks (5 per level); CLIP/SigLIP + MLP probe baseline | Ratings CSV in `prepare-custom` format → Shammy and Swanand; twins, anchor banks and probe baseline → Swanand |
+| **3. RoomRank-4B training** | Swanand | E3, E4 training runs | Collect real interior photos (done: 146 photos, Open Images + Unsplash); build SA-BENCH pair and soft-label data; score-SFT baseline; train RoomRank and its ablations; SA-BENCH-only vs SA-BENCH + real models | Real photos → Prajna for rating; checkpoints → Shammy for evaluation |
 
 **Shared rules so the streams fit together**
 

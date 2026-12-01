@@ -21,8 +21,6 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 
 ## Stream 2: Real-photo dataset and human study (Prajna)
 
-- [x] Collect real interior photos: 146 photos in `data/real_interiors/` (Open Images + Unsplash, 5 room types, `metadata.csv` with credits): Swanand, 2026-11-30
-- [ ] Register Unsplash downloads (68 pending, API limit 50/hour)
 - [ ] Rating form with the 4-item rubric (overall, colour combination, layout and function, photo quality)
 - [ ] Pilot: ~50 photos × ~30 raters
 - [ ] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling
@@ -32,8 +30,11 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [ ] CLIP/SigLIP + MLP probe baseline
 - [ ] Ratings CSV in `prepare-custom` format to Shammy and Swanand
 
-## Stream 3: RoomRank-4B training (Swanand)
+## Stream 3: RoomRank-4B training and real-photo collection (Swanand)
 
+- [x] Collect real interior photos: 146 photos in `data/real_interiors/` (Open Images + Unsplash, 5 room types, `metadata.csv` with credits): Swanand, 2026-11-30
+- [ ] Register Unsplash downloads (68 pending, API limit 50/hour)
+- [ ] Hand the real photos to Prajna for rating
 - [ ] Build SA-BENCH pair data (same seed room, weighted by |ΔMOS|) and soft labels
 - [ ] Score-SFT baseline
 - [ ] Train RoomRank-4B (order-symmetric loss, twin invariance loss, anchor-bank scoring)

@@ -7,7 +7,7 @@ Plan: `research/proposal.md`. Literature: `research/related_work.md`. Task list:
 
 | Person | GitHub | Stream |
 | --- | --- | --- |
-| Swanand | swan28pande | 3. RoomRank-4B training |
+| Swanand | swan28pande | 3. RoomRank-4B training, real-photo collection |
 | Shammy | shammykr | 1. Frontier-VLM benchmark and evaluation |
 | Prajna | praggybhat | 2. Real-photo dataset and human study |
 
