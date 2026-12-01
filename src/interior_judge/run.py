@@ -5,6 +5,7 @@ and failed items are retried on the next run."""
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -13,6 +14,7 @@ import yaml
 from tqdm.asyncio import tqdm
 
 from . import CONFIG_DIR, PROJECT_ROOT, RESULTS_DIR
+from . import experiment
 from .client import DailyLimitError, OpenRouter, Pacer
 from .prompts import PROMPT_VERSION, SYSTEM, build_prompt, parse_response
 
@@ -26,8 +28,18 @@ def load_models(preset: str | None, models: list[str] | None) -> list[dict]:
     return cfg[preset]
 
 
-def raw_path(manifest: str, model_id: str) -> Path:
-    return RESULTS_DIR / "raw" / manifest / (model_id.replace("/", "__").replace(":", "_") + ".jsonl")
+def model_slug(model_id: str) -> str:
+    return model_id.replace("/", "__").replace(":", "_")
+
+
+def raw_path(manifest: str, model_id: str, exp: str | None = None) -> Path:
+    if exp:
+        return experiment.exp_dir(exp) / "raw" / (model_slug(model_id) + ".jsonl")
+    return RESULTS_DIR / "raw" / manifest / (model_slug(model_id) + ".jsonl")
+
+
+def _file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _done_ids(path: Path) -> set[str]:
@@ -42,9 +54,9 @@ def _done_ids(path: Path) -> set[str]:
 
 
 async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec: dict,
-                     concurrency: int, rpm: float) -> None:
+                     concurrency: int, rpm: float, exp: str | None = None) -> None:
     model = spec["id"]
-    out = raw_path(manifest, model)
+    out = raw_path(manifest, model, exp)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = _done_ids(out)
     todo = [it for it in items if it["item_id"] not in done]
@@ -53,11 +65,13 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
     if not todo:
         print(f"[{model}] all {len(items)} items done")
         return
+    started = experiment.now()
     is_free = model.endswith(":free")
     pacer = Pacer(spec.get("rpm", rpm if is_free else 0))
     sem = asyncio.Semaphore(spec.get("concurrency", 1 if is_free else concurrency))
     stop = asyncio.Event()
     stats = {"ok": 0, "unparsed": 0, "error": 0}
+    cost = [0.0]
 
     async def one(it: dict) -> None:
         if stop.is_set():
@@ -65,12 +79,12 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
         async with sem:
             if stop.is_set():
                 return
+            params = {"max_tokens": spec.get("max_tokens", 2048),
+                      "temperature": spec.get("temperature", 0.0), "extra": spec.get("extra")}
             try:
                 res = await client.judge(
                     model, SYSTEM, build_prompt(it["dimension"]), PROJECT_ROOT / it["image_path"],
-                    max_tokens=spec.get("max_tokens", 2048),
-                    temperature=spec.get("temperature", 0.0),
-                    extra=spec.get("extra"), pacer=pacer,
+                    **params, pacer=pacer,
                     # Free-tier retries still burn the daily quota, so give up sooner.
                     max_retries=spec.get("max_retries", 3 if is_free else None),
                 )
@@ -88,18 +102,41 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
                 "prompt_version": PROMPT_VERSION, "score": score, "reasoning": reasoning,
                 **{k: res.get(k) for k in ("content", "finish_reason", "usage", "latency_s", "error")},
             }
+            if exp:  # Experiment folders keep everything needed to audit the call.
+                img = PROJECT_ROOT / it["image_path"]
+                rec.update({
+                    "human_mos": it.get("human_mos"), "human_scores": it.get("human_scores"),
+                    "image_path": it["image_path"], "image_sha256": _file_sha256(img),
+                    "request_params": params, "cost_usd": (res.get("usage") or {}).get("cost"),
+                    **{k: res.get(k) for k in (
+                        "model_reasoning", "provider", "served_model", "generation_id", "http_status",
+                        "started_at", "finished_at", "wall_s", "attempts", "retry_errors", "raw_response")},
+                })
+            cost[0] += (res.get("usage") or {}).get("cost") or 0
             with out.open("a") as f:
                 f.write(json.dumps(rec) + "\n")
 
     await tqdm.gather(*(one(it) for it in todo), desc=model, total=len(todo))
     print(f"[{model}] {stats}  ->  {out.relative_to(PROJECT_ROOT)}")
+    if exp:
+        recs = [json.loads(l) for l in out.read_text().splitlines()]
+        answered = len({r["item_id"] for r in recs if r.get("score") is not None})
+        experiment.log_run(exp, {
+            "model": model, "started_at": started, "finished_at": experiment.now(),
+            "request_params": {"max_tokens": spec.get("max_tokens", 2048),
+                               "temperature": spec.get("temperature", 0.0), "extra": spec.get("extra")},
+            "attempted": len(todo), **stats, "answered_total": answered, "n_items": len(items),
+            "stopped_by_daily_quota": stop.is_set(),
+            "cost_usd_this_run": round(cost[0], 6),
+            "cost_usd_total": round(sum((r.get("cost_usd") or 0) for r in recs), 6),
+        })
 
 
 async def run(manifest: str, items: list[dict], specs: list[dict], concurrency: int, rpm: float,
-              parallel_models: bool) -> None:
+              parallel_models: bool, exp: str | None = None) -> None:
     client = OpenRouter()
     try:
-        jobs = [_run_model(client, manifest, items, s, concurrency, rpm) for s in specs]
+        jobs = [_run_model(client, manifest, items, s, concurrency, rpm, exp) for s in specs]
         if parallel_models:
             await asyncio.gather(*jobs)
         else:

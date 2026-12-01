@@ -57,9 +57,16 @@ def human_ceiling(items: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def load_results(manifest: str) -> pd.DataFrame:
+def _raw_dir(manifest: str, exp: str | None) -> Path:
+    if exp:
+        from .experiment import exp_dir
+        return exp_dir(exp) / "raw"
+    return RESULTS_DIR / "raw" / manifest
+
+
+def load_results(manifest: str, exp: str | None = None) -> pd.DataFrame:
     recs = []
-    for f in sorted((RESULTS_DIR / "raw" / manifest).glob("*.jsonl")):
+    for f in sorted(_raw_dir(manifest, exp).glob("*.jsonl")):
         for line in f.read_text().splitlines():
             r = json.loads(line)
             if r.get("prompt_version") == PROMPT_VERSION:
@@ -73,9 +80,9 @@ def load_results(manifest: str) -> pd.DataFrame:
     return df
 
 
-def evaluate(manifest: str, items: list[dict]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def evaluate(manifest: str, items: list[dict], exp: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     human = pd.DataFrame(items)[["item_id", "dimension", "human_mos"]]
-    res = load_results(manifest)
+    res = load_results(manifest, exp)
     rows, coverage = [], []
     for model, g in res.groupby("model"):
         merged = human.merge(g[["item_id", "score"]], on="item_id", how="left")
@@ -88,9 +95,13 @@ def evaluate(manifest: str, items: list[dict]) -> tuple[pd.DataFrame, pd.DataFra
     return table, pd.DataFrame(coverage)
 
 
-def write_report(manifest: str, items: list[dict]) -> Path:
-    table, coverage = evaluate(manifest, items)
-    out_dir = RESULTS_DIR / manifest
+def write_report(manifest: str, items: list[dict], exp: str | None = None) -> Path:
+    table, coverage = evaluate(manifest, items, exp)
+    if exp:
+        from .experiment import exp_dir
+        out_dir = exp_dir(exp) / "report"
+    else:
+        out_dir = RESULTS_DIR / manifest
     out_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(out_dir / "metrics.csv", index=False)
     coverage.to_csv(out_dir / "coverage.csv", index=False)
@@ -100,7 +111,8 @@ def write_report(manifest: str, items: list[dict]) -> Path:
         fmt[c] = fmt[c].map(lambda v: "" if pd.isna(v) else f"{v:.3f}")
     srcc = table.pivot_table(index="model", columns="dimension", values="srcc")
     lines = [
-        f"# Results: `{manifest}` (prompt {PROMPT_VERSION})", "",
+        (f"# Results: `{exp}` (manifest `{manifest}`, prompt {PROMPT_VERSION})" if exp
+         else f"# Results: `{manifest}` (prompt {PROMPT_VERSION})"), "",
         "SRCC = Spearman correlation with the human MOS (the main metric). QWK = quadratic-weighted kappa.",
         "The HUMAN row is one annotator against the mean of the others, which is a rough ceiling.", "",
         "## Spearman (SRCC) by dimension", "", srcc.round(3).to_markdown(), "",

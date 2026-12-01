@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import datetime as dt
 import io
 import os
 import time
@@ -100,9 +101,22 @@ class OpenRouter:
         delay = 5.0
         last_err = None
         retries = max_retries or self.max_retries
+        # Bookkeeping kept with every result: when it started, how many attempts it took and
+        # why earlier attempts failed. `wall_s` includes pacing, retries and back-off.
+        meta = {"started_at": _now(), "attempts": 0, "retry_errors": []}
+        t_start = time.monotonic()
+
+        def done(res: dict) -> dict:
+            meta["finished_at"] = _now()
+            meta["wall_s"] = time.monotonic() - t_start
+            return {**res, **meta}
+
         for _attempt in range(retries):
             if pacer:
                 await pacer.wait()
+            if last_err:
+                meta["retry_errors"].append(last_err)
+            meta["attempts"] += 1
             t0 = time.monotonic()
             try:
                 r = await self.http.post(API_URL, json=body)
@@ -136,18 +150,27 @@ class OpenRouter:
                     await asyncio.sleep(delay)
                     delay = min(delay * 2, 120)
                     continue
-                return {"error": str(err)[:500], "latency_s": latency}
+                return done({"error": str(err)[:500], "latency_s": latency,
+                             "http_status": r.status_code, "raw_response": data})
             choice = data["choices"][0]
             msg = choice.get("message", {})
-            return {
+            return done({
                 "content": msg.get("content"),
                 "model_reasoning": msg.get("reasoning"),
                 "finish_reason": choice.get("finish_reason"),
                 "usage": data.get("usage"),
                 "provider": data.get("provider"),
+                "served_model": data.get("model"),
+                "generation_id": data.get("id"),
+                "http_status": r.status_code,
                 "latency_s": latency,
-            }
-        return {"error": f"gave up after {retries} attempts: {last_err}"}
+                "raw_response": data,
+            })
+        return done({"error": f"gave up after {retries} attempts: {last_err}"})
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
 
 
 def list_models(free_only: bool = False, vision_only: bool = True) -> list[dict]:

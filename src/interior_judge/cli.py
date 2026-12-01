@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -37,6 +38,7 @@ def main() -> None:
     pr.add_argument("--concurrency", type=int, default=8, help="parallel requests per paid model")
     pr.add_argument("--rpm", type=float, default=16, help="request pacing for :free models")
     pr.add_argument("--parallel-models", action="store_true", help="query all models at once (default: one at a time)")
+    pr.add_argument("--exp", help="experiment name: write everything to experiments/<name>/ (see experiment.py)")
 
     pw = sub.add_parser("pairwise", help="A-vs-B comparisons, checked against human rankings")
     pw.add_argument("--manifest", default="sa-bench_test")
@@ -49,6 +51,7 @@ def main() -> None:
 
     rp = sub.add_parser("report", help="compute agreement metrics")
     rp.add_argument("--manifest", default="sa-bench_test")
+    rp.add_argument("--exp", help="report on experiments/<name>/raw, write to experiments/<name>/report")
 
     pm = sub.add_parser("models", help="list OpenRouter vision models")
     pm.add_argument("--free", action="store_true")
@@ -77,7 +80,10 @@ def main() -> None:
             items = balanced_subset(items, a.limit)
         specs = load_models(None if a.models else a.preset, a.models)
         print(f"{len(items)} items x {len(specs)} models")
-        asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models))
+        if a.exp:
+            from .experiment import init
+            init(a.exp, a.manifest, items)
+        asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models, a.exp))
 
     elif a.cmd == "pairwise":
         import json
@@ -99,7 +105,11 @@ def main() -> None:
     elif a.cmd == "report":
         from .data import load_manifest
         from .metrics import write_report
-        path = write_report(a.manifest, load_manifest(a.manifest))
+        items = load_manifest(a.manifest)
+        if a.exp:
+            from .experiment import exp_dir
+            items = [json.loads(l) for l in (exp_dir(a.exp) / "manifest.jsonl").read_text().splitlines()]
+        path = write_report(a.manifest, items, a.exp)
         print(path.read_text())
 
     elif a.cmd == "models":
