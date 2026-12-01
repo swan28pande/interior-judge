@@ -1,0 +1,42 @@
+# Tasks
+
+Owners: **Swanand** (RoomRank-4B training), **Shammy** (frontier-VLM benchmark and evaluation), **Prajna** (real-photo dataset and human study).
+Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `[x]`, your name and the date.
+
+## Setup
+
+- [x] Project proposal and work split: Swanand, 2026-11-30
+- [x] GitHub repo with collaborators: Swanand, 2026-11-30
+- [x] Pilot run on SA-BENCH (Gemini 3.8 Flash, scores and pairwise): Swanand, 2026-11
+
+## Stream 1: Frontier-VLM benchmark and evaluation (Shammy)
+
+- [ ] E1: run 3–4 models on 200 SA-BENCH test images, one model at a time
+- [ ] E1: score-only vs evidence-first prompt
+- [ ] E1: pairwise in both orders (accuracy, order consistency)
+- [ ] E1: isotonic calibration of 1–5 scores
+- [ ] E2: rerun the best setup on the real photos
+- [ ] E4: score every RoomRank checkpoint with the same metrics
+- [ ] Hand the best prompt and frontier rationales to Swanand
+
+## Stream 2: Real-photo dataset and human study (Prajna)
+
+- [x] Collect real interior photos: 146 photos in `data/real_interiors/` (Open Images + Unsplash, 5 room types, `metadata.csv` with credits): Swanand, 2026-11-30
+- [ ] Register Unsplash downloads (68 pending, API limit 50/hour)
+- [ ] Rating form with the 4-item rubric (overall, colour combination, layout and function, photo quality)
+- [ ] Pilot: ~50 photos × ~30 raters
+- [ ] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling
+- [ ] Fix the held-out real-photo test split (never trained on)
+- [ ] Photo twins (exposure, blur, noise, crop, white balance) and E2 photo-vs-design test
+- [ ] Anchor banks: 5 images per score level
+- [ ] CLIP/SigLIP + MLP probe baseline
+- [ ] Ratings CSV in `prepare-custom` format to Shammy and Swanand
+
+## Stream 3: RoomRank-4B training (Swanand)
+
+- [ ] Build SA-BENCH pair data (same seed room, weighted by |ΔMOS|) and soft labels
+- [ ] Score-SFT baseline
+- [ ] Train RoomRank-4B (order-symmetric loss, twin invariance loss, anchor-bank scoring)
+- [ ] E3 ablations: no symmetry loss, no twin loss, no anchor scoring; LoRA vs full fine-tune
+- [ ] E4: SA-BENCH-only vs SA-BENCH + real models
+- [ ] Hand checkpoints to Shammy for evaluation
