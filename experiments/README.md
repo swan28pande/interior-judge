@@ -1,0 +1,9 @@
+# Experiments
+
+One folder per experiment, created by `judge run --exp <name>`. Each holds its config, exact manifest, full per-request records, logs, report and a hand-written README with results. Folder layout: `src/interior_judge/experiment.py`.
+
+| Folder | Experiment | Date | Headline |
+|---|---|---|---|
+| [E1_sabench_frontier_stratified](E1_sabench_frontier_stratified/README.md) | E1: 4 cheap frontier VLMs, 200 stratified SA-BENCH test images, score-only prompt | 2026-12-01 | Best SRCC 0.438 (Gemini 3.8 Flash); lighting ≈ 0 for all models |
+
+The earlier pilot (Gemini 3.8 Flash on 100 images, plus pairwise) is in `results/sa-bench_test/`.

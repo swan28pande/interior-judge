@@ -86,7 +86,6 @@ def main() -> None:
         asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models, a.exp))
 
     elif a.cmd == "pairwise":
-        import json
         from .data import balanced_subset, load_manifest
         from .pairwise import build_pairs, pairs_path, pairwise_report, run_pairs
         items = balanced_subset(load_manifest(a.manifest), a.subset)

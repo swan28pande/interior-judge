@@ -32,6 +32,11 @@ uv run judge run --models anthropic/claude-opus-5.5 google/gemini-4-argon
 # 3. Score agreement
 uv run judge report                              # -> results/sa-bench_test/report.md, metrics.csv
 
+# Experiments: add --exp <name> to run and report to keep everything (prompts, manifest, full API
+# responses, timings, retries, cost, logs) in experiments/<name>/. See src/interior_judge/experiment.py.
+uv run judge run --models google/gemini-3.8-flash --exp E1_sabench_frontier_stratified
+uv run judge report --exp E1_sabench_frontier_stratified
+
 uv run judge models --free                       # current free vision models on OpenRouter
 ```
 

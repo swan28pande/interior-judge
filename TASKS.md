@@ -11,7 +11,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 
 ## Stream 1: Frontier-VLM benchmark and evaluation (Shammy)
 
-- [ ] E1: run 3–4 models on 200 SA-BENCH test images, one model at a time
+- [x] E1: run 3–4 models on 200 SA-BENCH test images, one model at a time: Swanand, 2026-12-01. SRCC (ALL): Gemini 3.8 Flash 0.438, GPT-6 Luna 0.362, Qwen3.8 Flash 0.309, Claude Haiku 5.5 0.278; lighting ≈ 0 for all. `experiments/E1_sabench_frontier_stratified/`
 - [ ] E1: score-only vs evidence-first prompt
 - [ ] E1: pairwise in both orders (accuracy, order consistency)
 - [ ] E1: isotonic calibration of 1–5 scores
