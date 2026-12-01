@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from . import PROJECT_ROOT
+
+
+def main() -> None:
+    load_dotenv(PROJECT_ROOT / ".env")
+    p = argparse.ArgumentParser(prog="judge", description="LLM-as-judge for interior design images")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    pp = sub.add_parser("prepare", help="download and sample SA-BENCH into a manifest")
+    pp.add_argument("--dimensions", default="all", help="comma list or 'all' (distortion,harmony,layout,lighting)")
+    pp.add_argument("--split", default="test", choices=["test", "train", "full"])
+    pp.add_argument("--n-per-level", type=int, default=10,
+                    help="images per human score level 1-5, per dimension (0 = everything)")
+    pp.add_argument("--sampling", default="stratified", choices=["stratified", "random"])
+    pp.add_argument("--seed", type=int, default=0)
+
+    pc = sub.add_parser("prepare-custom", help="build a manifest from your own ratings CSV")
+    pc.add_argument("ratings_csv", type=Path)
+    pc.add_argument("--name", required=True)
+    pc.add_argument("--image-root", type=Path)
+
+    pr = sub.add_parser("run", help="query judge models")
+    pr.add_argument("--manifest", default="sa-bench_test")
+    g = pr.add_mutually_exclusive_group()
+    g.add_argument("--preset", default="free", help="preset in configs/models.yaml")
+    g.add_argument("--models", nargs="+", help="explicit OpenRouter model ids")
+    pr.add_argument("--dimensions", default="all")
+    pr.add_argument("--limit", type=int, help="N items balanced over dimension x human score level")
+    pr.add_argument("--concurrency", type=int, default=8, help="parallel requests per paid model")
+    pr.add_argument("--rpm", type=float, default=16, help="request pacing for :free models")
+    pr.add_argument("--parallel-models", action="store_true", help="query all models at once (default: one at a time)")
+
+    pw = sub.add_parser("pairwise", help="A-vs-B comparisons, checked against human rankings")
+    pw.add_argument("--manifest", default="sa-bench_test")
+    pw.add_argument("--model", required=True, help="one OpenRouter model id")
+    pw.add_argument("--subset", type=int, default=100, help="build pairs from the same balanced N images as `run --limit N`")
+    pw.add_argument("--n-pairs", type=int, default=100)
+    pw.add_argument("--min-gap", type=float, default=1.0, help="minimum human MOS difference for a pair")
+    pw.add_argument("--rpm", type=float, default=16)
+    pw.add_argument("--report-only", action="store_true")
+
+    rp = sub.add_parser("report", help="compute agreement metrics")
+    rp.add_argument("--manifest", default="sa-bench_test")
+
+    pm = sub.add_parser("models", help="list OpenRouter vision models")
+    pm.add_argument("--free", action="store_true")
+
+    a = p.parse_args()
+
+    if a.cmd == "prepare":
+        from .data import DIMENSIONS, prepare_sa_bench
+        dims = DIMENSIONS if a.dimensions == "all" else a.dimensions.split(",")
+        path = prepare_sa_bench(dims, a.split, a.n_per_level, a.sampling, a.seed)
+        print(f"Manifest: {path.relative_to(PROJECT_ROOT)}")
+
+    elif a.cmd == "prepare-custom":
+        from .data import prepare_custom
+        print(f"Manifest: {prepare_custom(a.ratings_csv, a.name, a.image_root)}")
+
+    elif a.cmd == "run":
+        from .data import load_manifest
+        from .run import load_models, run
+        items = load_manifest(a.manifest)
+        if a.dimensions != "all":
+            keep = set(a.dimensions.split(","))
+            items = [it for it in items if it["dimension"] in keep]
+        if a.limit:
+            from .data import balanced_subset
+            items = balanced_subset(items, a.limit)
+        specs = load_models(None if a.models else a.preset, a.models)
+        print(f"{len(items)} items x {len(specs)} models")
+        asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models))
+
+    elif a.cmd == "pairwise":
+        import json
+        from .data import balanced_subset, load_manifest
+        from .pairwise import build_pairs, pairs_path, pairwise_report, run_pairs
+        items = balanced_subset(load_manifest(a.manifest), a.subset)
+        name = f"{a.manifest}_pairs_s{a.subset}_n{a.n_pairs}_g{a.min_gap:g}"
+        path = pairs_path(name)
+        if path.exists():
+            pairs = [json.loads(l) for l in path.read_text().splitlines()]
+        else:
+            pairs = build_pairs(items, a.n_pairs, a.min_gap)
+            path.write_text("".join(json.dumps(p) + "\n" for p in pairs))
+        print(f"{len(pairs)} pairs ({path.relative_to(PROJECT_ROOT)})")
+        if not a.report_only:
+            asyncio.run(run_pairs(a.manifest, pairs, a.model, a.rpm))
+        print(pairwise_report(a.manifest, name, pairs, a.model, items).read_text())
+
+    elif a.cmd == "report":
+        from .data import load_manifest
+        from .metrics import write_report
+        path = write_report(a.manifest, load_manifest(a.manifest))
+        print(path.read_text())
+
+    elif a.cmd == "models":
+        from .client import list_models
+        for m in list_models(free_only=a.free):
+            price = "FREE" if m["free"] else f"${m['prompt_usd_per_mtok']:.2f}/${m['completion_usd_per_mtok']:.2f} per Mtok"
+            print(f"{m['id']:<60} {price}")
+
+
+if __name__ == "__main__":
+    main()

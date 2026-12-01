@@ -1,0 +1,28 @@
+# Model presets for `judge run --preset <name>`. IDs are OpenRouter slugs.
+# Refresh the free list any time with `judge models --free`.
+# Per-model optional keys: max_tokens, temperature, extra (merged into the request body).
+
+free:
+  # OpenRouter free tier: ~20 req/min, 50 req/day per key (1000/day once you've bought >=$10 credits).
+  # Runs are resumable, so a large sample can be finished over several days.
+  - id: nvidia/nemotron-3.5-super-vl:free
+  - id: google/gemma-4-31b-it:free
+  - id: google/gemma-4-26b-a4b-it:free
+  - id: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+    max_tokens: 8192
+  - id: dots-studio/dots-3-note-preview:free
+
+flagship:
+  - id: anthropic/claude-opus-5.5
+  - id: openai/gpt-6.1-sol
+  - id: google/gemini-4-argon
+  - id: x-ai/grok-4.7
+  - id: qwen/qwen3.8-max-prime
+  - id: moonshotai/kimi-k3.1-pro
+
+cheap:
+  # Fast/cheap paid models — good for a large-N sanity run.
+  - id: anthropic/claude-haiku-5.5
+  - id: google/gemini-3.8-flash
+  - id: openai/gpt-6-luna
+  - id: qwen/qwen3.8-flash
