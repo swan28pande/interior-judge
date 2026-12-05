@@ -3,15 +3,19 @@
 Reads `images` and `ratings` over the Supabase REST API with SUPABASE_KEY from .env.
 Never reads `profiles`: rater names and emails stay in Supabase. Rater ids are replaced by
 r01, r02, ... in order of each rater's first rating, so ids stay stable as new raters join.
+Raters listed in exclusions.json (by a hash of their Supabase user id) are numbered like
+everyone else, then dropped, so excluding someone never renumbers the others.
 
 Output (data/real_interiors/ratings/):
   ratings_long.csv  one row per (image, rater, item), `prepare-custom` format plus extra columns
   snapshot.json     when the export was made and what it contains
+  exclusions.json   excluded raters: {user_id_sha256: {"rater_id", "reason", "decided"}} (edit by hand)
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -32,6 +36,10 @@ ITEMS = {
     "layout_function": "layout_function",
     "photo_quality": "photo_quality",
 }
+
+
+def user_hash(user_id: str) -> str:
+    return hashlib.sha256(user_id.encode()).hexdigest()
 
 
 def _get(table: str, select: str) -> pd.DataFrame:
@@ -65,6 +73,11 @@ def export_ratings() -> Path:
     first = df.groupby("user_id")["created_at"].min().sort_values()
     rater = {u: f"r{i + 1:02d}" for i, u in enumerate(first.index)}
     df["rater_id"] = df["user_id"].map(rater)
+    excl_path = RATINGS_DIR / "exclusions.json"
+    exclusions = json.loads(excl_path.read_text()) if excl_path.exists() else {}
+    dropped = df["user_id"].map(user_hash).isin(exclusions)
+    excluded_ids = sorted(df.loc[dropped, "rater_id"].unique())
+    df = df[~dropped].copy()
     df["room_type"] = df["metadata"].map(lambda m: (m or {}).get("room_type"))
 
     long = df.melt(
@@ -82,8 +95,11 @@ def export_ratings() -> Path:
     snapshot = {
         "exported_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "source": f"{SUPABASE_URL} tables ratings + images (profiles not read)",
-        "n_ratings": len(ratings), "n_images": int(df["filename"].nunique()),
-        "n_raters": len(rater), "items": ITEMS,
+        "n_ratings": len(df), "n_images": int(df["filename"].nunique()),
+        "n_raters": int(df["rater_id"].nunique()), "items": ITEMS,
+        "n_ratings_in_supabase": len(ratings), "n_raters_in_supabase": len(rater),
+        "excluded_raters": {r: e["reason"] for e in exclusions.values() for r in [e["rater_id"]]
+                            if r in excluded_ids},
         "first_rating": ratings["created_at"].min(), "last_rating": ratings["created_at"].max(),
         "rater_ids": "r01.. in order of first rating; the Supabase user ids are not stored",
     }
