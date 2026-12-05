@@ -123,7 +123,8 @@ def prepare_sa_bench(
     return _write_manifest(f"sa-bench_{split}", items)
 
 
-def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None) -> Path:
+def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None,
+                   score_col: str = "score") -> Path:
     """Your own dataset (phase 2). Long-format CSV, one row per (image, rater):
 
         image_path,rater_id,score[,dimension]
@@ -132,6 +133,8 @@ def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None)
 
     `image_path` is resolved relative to `image_root` (default: the CSV's folder).
     `dimension` defaults to "overall". Scores must be 1-5.
+    `score_col` picks the column used for human_mos (e.g. score_z for z-scored ratings);
+    the raw `score` mean is then kept in meta.raw_mos.
     """
     df = pd.read_csv(ratings_csv)
     missing = {"image_path", "rater_id", "score"} - set(df.columns)
@@ -145,7 +148,8 @@ def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None)
         path = (image_root / img).resolve()
         if not path.exists():
             raise FileNotFoundError(path)
-        scores = [int(s) for s in g["score"]]
+        scores = [int(s) for s in g[score_col]] if score_col == "score" else \
+                 [round(float(s), 4) for s in g[score_col]]
         try:
             shown = str(path.relative_to(PROJECT_ROOT))
         except ValueError:
@@ -157,7 +161,8 @@ def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None)
             "image_path": shown,
             "human_mos": sum(scores) / len(scores),
             "human_scores": scores,
-            "meta": {"raters": list(g["rater_id"].astype(str))},
+            "meta": {"raters": list(g["rater_id"].astype(str)), "score_col": score_col,
+                     "raw_mos": float(g["score"].mean())},
         })
     print(f"{len(items)} items from {df['rater_id'].nunique()} raters")
     return _write_manifest(name, items)
@@ -220,3 +225,22 @@ def make_real_split(long_csv: Path, out_dir: Path, n_test: int = 30, seed: int =
     }
     (out_dir / f"split_{version}.json").write_text(json.dumps(info, indent=2) + "\n")
     return info
+
+
+def zscore_ratings(long: pd.DataFrame, k: float = 20.0, col: str = "score") -> pd.Series:
+    """Per-rater z-scores, mapped back to the 1-5 scale (ITU-R BT.500 / KonIQ-style z-MOS).
+
+    For each dimension and rater: z = (score - rater mean) / rater SD, then
+    score_z = z * SD_all + mean_all, where SD_all and mean_all are that dimension's pooled
+    raw values. A rater with n ratings has their mean and SD shrunk toward the pooled values
+    with weight n / (n + k), so raters with few ratings are only lightly adjusted. Returns
+    a Series aligned with `long`. Averaging score_z per image gives the z-MOS."""
+    out = pd.Series(index=long.index, dtype=float)
+    for _, d in long.groupby("dimension"):
+        g = d.groupby("rater_id")[col]
+        m, s, n = g.transform("mean"), g.transform("std"), g.transform("size")
+        gm, gs = d[col].mean(), d[col].std()
+        w = n / (n + k)
+        mu, sd = w * m + (1 - w) * gm, w * s.fillna(gs) + (1 - w) * gs
+        out.loc[d.index] = (d[col] - mu) / sd * gs + gm
+    return out

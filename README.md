@@ -79,10 +79,12 @@ The real-photo ratings live in the Supabase rating app. Set `SUPABASE_KEY` in `.
 
 ```bash
 uv run judge export-ratings      # -> data/real_interiors/ratings/ratings_long.csv (anonymised rater ids)
-uv run judge reliability         # ICC, split-half, rater-vs-rest -> experiments/E2_human_ceiling_real_v1/
+uv run judge reliability --exp E2_human_ceiling_real_v4 --score-col score_z   # ICC, split-half, rater-vs-rest
 uv run judge make-real-split     # frozen held-out test split -> data/real_interiors/splits/ (refuses to overwrite)
-uv run judge prepare-custom data/real_interiors/ratings/ratings_long.csv --name real-v1 --image-root data/real_interiors
+uv run judge prepare-custom data/real_interiors/ratings/ratings_long.csv --name real-v1 --image-root data/real_interiors --score-col score_z
 ```
+
+The export drops raters listed in `data/real_interiors/ratings/exclusions.json` and adds `score_z` (per-rater z-scored, 1-5 scale). Use z-MOS as the human label; keep raw MOS as a check.
 
 Tips for collecting ratings: use at least 3 raters per image (otherwise there's no human ceiling to compare against),
 show images in random order, give raters written anchors for each score level, and include a few repeated

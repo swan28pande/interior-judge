@@ -32,7 +32,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 
 - [ ] Rating form with the 4-item rubric (overall, colour combination, layout and function, photo quality)
 - [ ] Pilot: ~50 photos × ~30 raters (note: the Supabase rating app already holds 1,861 ratings of all 146 photos by 23 raters, 12–14 per photo, as of 2026-12-02; Swanand)
-- [ ] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling (in progress: ICC and ceiling reported. v3 with careless raters r09, r10, r13 excluded: split-half 0.74–0.78 at ~9.7 raters/photo, one rater vs rest SRCC ≈ 0.51; Swanand accepts this level. `experiments/E2_human_ceiling_real_v3/`, Swanand)
+- [x] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling: Swanand, 2026-12-04. Reached without new raters by excluding 3 careless raters and z-scoring per rater: split-half 0.82 overall (colour 0.81, photo 0.81, layout 0.78); one rater vs rest SRCC ≈ 0.52. `experiments/E2_human_ceiling_real_v4/`
 - [x] Fix the held-out real-photo test split (never trained on): Swanand, 2026-12-04. 30 of 146 photos, stratified by room type and overall score: `data/real_interiors/splits/test_v1.txt`
 - [ ] Photo twins (exposure, blur, noise, crop, white balance) and E2 photo-vs-design test
 - [ ] Anchor banks: 5 images per score level

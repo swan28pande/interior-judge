@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-05T04:50:42+00:00",
+  "exported_at": "2026-12-05T04:55:26+00:00",
   "source": "https://ponzbzlmeooonviqsjpr.supabase.co tables ratings + images (profiles not read)",
   "n_ratings": 1423,
   "n_images": 146,
@@ -19,5 +19,6 @@
   },
   "first_rating": "2026-12-01T04:37:10.842112+00:00",
   "last_rating": "2026-12-02T17:07:59.313243+00:00",
-  "rater_ids": "r01.. in order of first rating; the Supabase user ids are not stored"
+  "rater_ids": "r01.. in order of first rating; the Supabase user ids are not stored",
+  "score_z": "per-rater z-score with shrinkage k=20, mapped back to 1-5 (data.zscore_ratings)"
 }

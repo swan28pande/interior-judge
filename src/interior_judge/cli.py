@@ -27,6 +27,7 @@ def main() -> None:
     pc.add_argument("ratings_csv", type=Path)
     pc.add_argument("--name", required=True)
     pc.add_argument("--image-root", type=Path)
+    pc.add_argument("--score-col", default="score", help="ratings column for human_mos, e.g. score_z")
 
     pr = sub.add_parser("run", help="query judge models")
     pr.add_argument("--manifest", default="sa-bench_test")
@@ -57,6 +58,7 @@ def main() -> None:
 
     pl = sub.add_parser("reliability", help="human rating reliability and ceiling for the real photos")
     pl.add_argument("--exp", default="E2_human_ceiling_real_v1")
+    pl.add_argument("--score-col", default="score", help="score (raw) or score_z (per-rater z-scored)")
 
     ps = sub.add_parser("make-real-split", help="freeze the held-out real-photo test split")
     ps.add_argument("--n-test", type=int, default=30)
@@ -76,7 +78,7 @@ def main() -> None:
 
     elif a.cmd == "prepare-custom":
         from .data import prepare_custom
-        print(f"Manifest: {prepare_custom(a.ratings_csv, a.name, a.image_root)}")
+        print(f"Manifest: {prepare_custom(a.ratings_csv, a.name, a.image_root, a.score_col)}")
 
     elif a.cmd == "run":
         from .data import load_manifest
@@ -132,7 +134,8 @@ def main() -> None:
         from .metrics import rating_reliability
         from .ratings_db import RATINGS_DIR
         src = RATINGS_DIR / "ratings_long.csv"
-        table, corr = rating_reliability(pd.read_csv(src))
+        long = pd.read_csv(src)
+        table, corr = rating_reliability(long.assign(score=long[a.score_col]))
         d = exp_dir(a.exp)
         d.mkdir(parents=True, exist_ok=True)
         table.to_csv(d / "reliability.csv", index=False)
@@ -140,7 +143,7 @@ def main() -> None:
         snap = json.loads((RATINGS_DIR / "snapshot.json").read_text())
         md = "\n".join([
             f"# Human reliability: real photos ({a.exp})", "",
-            f"Computed {now()} from `{src.relative_to(PROJECT_ROOT)}` (export {snap['exported_at']}: "
+            f"Computed {now()} from `{src.relative_to(PROJECT_ROOT)}`, column `{a.score_col}` (export {snap['exported_at']}: "
             f"{snap['n_ratings']} ratings, {snap['n_images']} images, {snap['n_raters']} raters).", "",
             "## Reliability per item", "", table.round(3).T.to_markdown(), "",
             "## Spearman correlation of image-mean scores between items", "", corr.round(2).to_markdown(), "",

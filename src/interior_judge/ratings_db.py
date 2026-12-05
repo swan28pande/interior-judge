@@ -7,7 +7,8 @@ Raters listed in exclusions.json (by a hash of their Supabase user id) are numbe
 everyone else, then dropped, so excluding someone never renumbers the others.
 
 Output (data/real_interiors/ratings/):
-  ratings_long.csv  one row per (image, rater, item), `prepare-custom` format plus extra columns
+  ratings_long.csv  one row per (image, rater, item), `prepare-custom` format plus extra columns;
+                    `score` is raw, `score_z` is per-rater z-scored on the 1-5 scale (data.zscore_ratings)
   snapshot.json     when the export was made and what it contains
   exclusions.json   excluded raters: {user_id_sha256: {"rater_id", "reason", "decided"}} (edit by hand)
 """
@@ -87,6 +88,8 @@ def export_ratings() -> Path:
     long["dimension"] = long["item"].map(ITEMS)
     long["image_path"] = "images/" + long["filename"]
     long = long[["image_path", "rater_id", "score", "dimension", "room_type", "created_at", "duration_ms"]]
+    from .data import zscore_ratings
+    long.insert(3, "score_z", zscore_ratings(long).round(4))
     long = long.sort_values(["image_path", "dimension", "rater_id"]).reset_index(drop=True)
 
     RATINGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -102,6 +105,7 @@ def export_ratings() -> Path:
                             if r in excluded_ids},
         "first_rating": ratings["created_at"].min(), "last_rating": ratings["created_at"].max(),
         "rater_ids": "r01.. in order of first rating; the Supabase user ids are not stored",
+        "score_z": "per-rater z-score with shrinkage k=20, mapped back to 1-5 (data.zscore_ratings)",
     }
     (RATINGS_DIR / "snapshot.json").write_text(json.dumps(snapshot, indent=2) + "\n")
     return out

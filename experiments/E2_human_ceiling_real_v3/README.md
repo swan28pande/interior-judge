@@ -19,6 +19,6 @@ Same analysis as [v1](../E2_human_ceiling_real_v1/README.md) and [v2](../E2_huma
 | Layout and function | 0.65 → 0.67 → **0.75** | 0.44 → **0.49** | 27 → 13 |
 | Photo quality | 0.69 → 0.71 → **0.78** | 0.45 → **0.51** | 22 → 11 |
 
-Fewer but cleaner ratings give clearly higher reliability. Only 2–3 more raters per photo would reach 0.8. **This is the current human reference for E2 and the labels for training.** Full numbers: `report.md`, `reliability.csv`, `item_correlations.csv`.
+Fewer but cleaner ratings give clearly higher reliability. Only 2–3 more raters per photo would reach 0.8. Superseded by [v4](../E2_human_ceiling_real_v4/README.md) (z-scored). Full numbers: `report.md`, `reliability.csv`, `item_correlations.csv`.
 
 **Not applied yet:** dropping the copied sub-item scores of r04, r19 and r23 (same score on all 4 items for over 80% of photos), and per-rater z-scoring (estimated split-half about 0.82 for overall with both).
