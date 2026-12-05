@@ -75,6 +75,15 @@ uv run judge run --manifest real-v1 --preset flagship
 uv run judge report --manifest real-v1
 ```
 
+The real-photo ratings live in the Supabase rating app. Set `SUPABASE_KEY` in `.env`, then:
+
+```bash
+uv run judge export-ratings      # -> data/real_interiors/ratings/ratings_long.csv (anonymised rater ids)
+uv run judge reliability         # ICC, split-half, rater-vs-rest -> experiments/E2_human_ceiling_real_v1/
+uv run judge make-real-split     # frozen held-out test split -> data/real_interiors/splits/ (refuses to overwrite)
+uv run judge prepare-custom data/real_interiors/ratings/ratings_long.csv --name real-v1 --image-root data/real_interiors
+```
+
 Tips for collecting ratings: use at least 3 raters per image (otherwise there's no human ceiling to compare against),
 show images in random order, give raters written anchors for each score level, and include a few repeated
 images so you can measure how consistent each rater is.

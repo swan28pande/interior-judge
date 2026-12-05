@@ -5,5 +5,6 @@ One folder per experiment, created by `judge run --exp <name>`. Each holds its c
 | Folder | Experiment | Date | Headline |
 |---|---|---|---|
 | [E1_sabench_frontier_stratified](E1_sabench_frontier_stratified/README.md) | E1: 4 cheap frontier VLMs, 200 stratified SA-BENCH test images, score-only prompt | 2026-12-01 | Best SRCC 0.438 (Gemini 3.8 Flash); lighting ≈ 0 for all models |
+| [E2_human_ceiling_real_v1](E2_human_ceiling_real_v1/README.md) | E2 (human side): reliability and human ceiling on the 146 real photos, 23 raters | 2026-12-04 | Split-half 0.65–0.69; one rater vs rest SRCC ≈ 0.46; ~25 raters/photo needed for 0.8 |
 
 The earlier pilot (Gemini 3.8 Flash on 100 images, plus pairwise) is in `results/sa-bench_test/`.

@@ -180,3 +180,43 @@ def balanced_subset(items: list[dict], n: int, seed: int = 0) -> list[dict]:
             if groups[k] and len(out) < n:
                 out.append(groups[k].pop())
     return out
+
+
+def make_real_split(long_csv: Path, out_dir: Path, n_test: int = 30, seed: int = 0,
+                    version: str = "v1") -> dict:
+    """Choose the held-out real-photo test split once, and never overwrite it.
+
+    Stratified by room type (proportional allocation, largest remainder) and spread over the
+    overall-design score range: within each room type, images are sorted by mean overall score
+    and picked at evenly spaced positions with a random offset."""
+    test_path, train_path = out_dir / f"test_{version}.txt", out_dir / f"train_{version}.txt"
+    if test_path.exists():
+        raise SystemExit(f"{test_path} already exists. The test split is frozen; use a new version.")
+    df = pd.read_csv(long_csv)
+    img = (df[df["dimension"] == "overall"].groupby(["image_path", "room_type"])["score"]
+           .mean().reset_index().sort_values(["room_type", "score", "image_path"]))
+    sizes = img.groupby("room_type").size()
+    quota = sizes / sizes.sum() * n_test
+    alloc = quota.astype(int)
+    for rt in (quota - alloc).sort_values(ascending=False).index[: n_test - alloc.sum()]:
+        alloc[rt] += 1
+    rng = random.Random(seed)
+    test = []
+    for rt, g in img.groupby("room_type"):
+        paths, k = g["image_path"].tolist(), int(alloc[rt])
+        step = len(paths) / k
+        off = rng.random() * step
+        test += [paths[int(off + i * step)] for i in range(k)]
+    train = sorted(set(img["image_path"]) - set(test))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    test_path.write_text("\n".join(sorted(test)) + "\n")
+    train_path.write_text("\n".join(train) + "\n")
+    info = {
+        "version": version, "seed": seed, "n_test": len(test), "n_train": len(train),
+        "method": make_real_split.__doc__.split("\n\n")[1].strip().replace("\n   ", ""),
+        "test_per_room_type": {k: int(v) for k, v in alloc.items()},
+        "ratings_file": str(long_csv.relative_to(PROJECT_ROOT)),
+        "rule": "Never train on the test images (CLAUDE.md).",
+    }
+    (out_dir / f"split_{version}.json").write_text(json.dumps(info, indent=2) + "\n")
+    return info

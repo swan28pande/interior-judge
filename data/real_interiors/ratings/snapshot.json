@@ -1,0 +1,16 @@
+{
+  "exported_at": "2026-12-05T04:30:46+00:00",
+  "source": "https://ponzbzlmeooonviqsjpr.supabase.co tables ratings + images (profiles not read)",
+  "n_ratings": 1861,
+  "n_images": 146,
+  "n_raters": 23,
+  "items": {
+    "overall_design": "overall",
+    "color_combination": "color_combination",
+    "layout_function": "layout_function",
+    "photo_quality": "photo_quality"
+  },
+  "first_rating": "2026-12-01T04:37:10.842112+00:00",
+  "last_rating": "2026-12-02T17:07:59.313243+00:00",
+  "rater_ids": "r01.. in order of first rating; the Supabase user ids are not stored"
+}

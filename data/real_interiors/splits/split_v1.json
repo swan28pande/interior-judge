@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "seed": 0,
+  "n_test": 30,
+  "n_train": 116,
+  "method": "Stratified by room type (proportional allocation, largest remainder) and spread over the overall-design score range: within each room type, images are sorted by mean overall score and picked at evenly spaced positions with a random offset.",
+  "test_per_room_type": {
+    "bathroom": 5,
+    "bedroom": 7,
+    "dining_room": 6,
+    "kitchen": 6,
+    "living_room": 6
+  },
+  "ratings_file": "data/real_interiors/ratings/ratings_long.csv",
+  "rule": "Never train on the test images (CLAUDE.md)."
+}

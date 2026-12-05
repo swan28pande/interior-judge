@@ -53,6 +53,16 @@ def main() -> None:
     rp.add_argument("--manifest", default="sa-bench_test")
     rp.add_argument("--exp", help="report on experiments/<name>/raw, write to experiments/<name>/report")
 
+    sub.add_parser("export-ratings", help="pull real-photo ratings from Supabase (anonymised)")
+
+    pl = sub.add_parser("reliability", help="human rating reliability and ceiling for the real photos")
+    pl.add_argument("--exp", default="E2_human_ceiling_real_v1")
+
+    ps = sub.add_parser("make-real-split", help="freeze the held-out real-photo test split")
+    ps.add_argument("--n-test", type=int, default=30)
+    ps.add_argument("--seed", type=int, default=0)
+    ps.add_argument("--version", default="v1")
+
     pm = sub.add_parser("models", help="list OpenRouter vision models")
     pm.add_argument("--free", action="store_true")
 
@@ -110,6 +120,39 @@ def main() -> None:
             items = [json.loads(l) for l in (exp_dir(a.exp) / "manifest.jsonl").read_text().splitlines()]
         path = write_report(a.manifest, items, a.exp)
         print(path.read_text())
+
+    elif a.cmd == "export-ratings":
+        from .ratings_db import RATINGS_DIR, export_ratings
+        out = export_ratings()
+        print(f"{out.relative_to(PROJECT_ROOT)}\n{(RATINGS_DIR / 'snapshot.json').read_text()}")
+
+    elif a.cmd == "reliability":
+        import pandas as pd
+        from .experiment import exp_dir, now
+        from .metrics import rating_reliability
+        from .ratings_db import RATINGS_DIR
+        src = RATINGS_DIR / "ratings_long.csv"
+        table, corr = rating_reliability(pd.read_csv(src))
+        d = exp_dir(a.exp)
+        d.mkdir(parents=True, exist_ok=True)
+        table.to_csv(d / "reliability.csv", index=False)
+        corr.to_csv(d / "item_correlations.csv")
+        snap = json.loads((RATINGS_DIR / "snapshot.json").read_text())
+        md = "\n".join([
+            f"# Human reliability: real photos ({a.exp})", "",
+            f"Computed {now()} from `{src.relative_to(PROJECT_ROOT)}` (export {snap['exported_at']}: "
+            f"{snap['n_ratings']} ratings, {snap['n_images']} images, {snap['n_raters']} raters).", "",
+            "## Reliability per item", "", table.round(3).T.to_markdown(), "",
+            "## Spearman correlation of image-mean scores between items", "", corr.round(2).to_markdown(), "",
+        ])
+        (d / "report.md").write_text(md)
+        print(md)
+
+    elif a.cmd == "make-real-split":
+        from .data import make_real_split
+        from .ratings_db import RATINGS_DIR, REAL_DIR
+        info = make_real_split(RATINGS_DIR / "ratings_long.csv", REAL_DIR / "splits", a.n_test, a.seed, a.version)
+        print(json.dumps(info, indent=2))
 
     elif a.cmd == "models":
         from .client import list_models

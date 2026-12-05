@@ -123,3 +123,75 @@ def write_report(manifest: str, items: list[dict], exp: str | None = None) -> Pa
     path = out_dir / "report.md"
     path.write_text("\n".join(lines))
     return path
+
+
+# ---------------------------------------------------------------------------------------------
+# Human rating reliability (real-photo study). Input: long ratings with columns
+# image_path, rater_id, score, dimension. Raters differ per image, so ICC is the one-way model.
+
+def icc_oneway(df: pd.DataFrame) -> dict:
+    """ICC(1,1) (one rater) and ICC(1,k) (mean of k raters) for unbalanced one-way data
+    (Shrout & Fleiss 1979; k0 correction for unequal ratings per image)."""
+    g = df.groupby("image_path")["score"]
+    n_i, m_i = g.size(), g.mean()
+    n, a, grand = len(df), len(n_i), df["score"].mean()
+    msb = (n_i * (m_i - grand) ** 2).sum() / (a - 1)
+    msw = ((df["score"] - df["image_path"].map(m_i)) ** 2).sum() / (n - a)
+    k0 = (n - (n_i ** 2).sum() / n) / (a - 1)
+    return {"icc1": (msb - msw) / (msb + (k0 - 1) * msw), "icc1k": (msb - msw) / msb, "k0": k0}
+
+
+def split_half(df: pd.DataFrame, n_splits: int = 1000, seed: int = 0) -> dict:
+    """Randomly split each image's raters into two halves, correlate the half means across
+    images, and apply Spearman-Brown. Averaged over `n_splits` random splits."""
+    rng = np.random.default_rng(seed)
+    groups = [g["score"].to_numpy() for _, g in df.groupby("image_path")]
+    pear, spear = [], []
+    for _ in range(n_splits):
+        a, b = [], []
+        for s in groups:
+            s = rng.permutation(s)
+            h = len(s) // 2
+            a.append(s[:h].mean())
+            b.append(s[h:2 * h].mean())  # drop the odd rater so both halves have equal size
+        pear.append(stats.pearsonr(a, b)[0])
+        spear.append(stats.spearmanr(a, b)[0])
+    sb = lambda r: 2 * r / (1 + r)
+    return {"split_half_r": float(np.mean(pear)), "split_half_sb": sb(float(np.mean(pear))),
+            "split_half_srcc": float(np.mean(spear)), "split_half_srcc_sb": sb(float(np.mean(spear)))}
+
+
+def rater_vs_rest(df: pd.DataFrame, min_images: int = 20) -> dict:
+    """SRCC of each rater with the mean of the other raters on the images they rated: how well
+    one person agrees with the crowd. This is the 'one extra human rater' bar for judges."""
+    means = df.groupby("image_path")["score"].agg(["sum", "count"])
+    rows = []
+    for rater, g in df.groupby("rater_id"):
+        if len(g) < min_images:
+            continue
+        m = means.loc[g["image_path"]]
+        rest = (m["sum"].to_numpy() - g["score"].to_numpy()) / (m["count"].to_numpy() - 1)
+        rows.append(stats.spearmanr(g["score"], rest)[0])
+    rows = np.array(rows, dtype=float)
+    return {"rater_vs_rest_srcc_median": float(np.nanmedian(rows)),
+            "rater_vs_rest_srcc_mean": float(np.nanmean(rows)),
+            "rater_vs_rest_n_raters": int(np.isfinite(rows).sum())}
+
+
+def rating_reliability(long: pd.DataFrame, target: float = 0.8) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Per-dimension reliability table, and the correlation matrix of image-mean scores."""
+    rows = []
+    for dim, d in long.groupby("dimension"):
+        per_img = d.groupby("image_path").size()
+        icc = icc_oneway(d)
+        r1 = icc["icc1"]
+        rows.append({
+            "dimension": dim, "n_images": d["image_path"].nunique(), "n_raters": d["rater_id"].nunique(),
+            "ratings_per_image": per_img.mean(), "mean": d["score"].mean(),
+            "sd_of_image_means": d.groupby("image_path")["score"].mean().std(),
+            **icc, **split_half(d), **rater_vs_rest(d),
+            # Spearman-Brown prophecy from ICC(1,1): raters per image needed for reliability `target`.
+            f"raters_needed_for_{target:g}": target * (1 - r1) / (r1 * (1 - target)) if r1 > 0 else float("nan"),
+        })
+    wide = long.groupby(["image_path", "dimension"])["score"].mean().unstack()
+    return pd.DataFrame(rows), wide.corr("spearman")

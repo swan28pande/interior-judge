@@ -31,13 +31,13 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 ## Stream 2: Real-photo dataset and human study (Prajna)
 
 - [ ] Rating form with the 4-item rubric (overall, colour combination, layout and function, photo quality)
-- [ ] Pilot: ~50 photos × ~30 raters
-- [ ] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling
-- [ ] Fix the held-out real-photo test split (never trained on)
+- [ ] Pilot: ~50 photos × ~30 raters (note: the Supabase rating app already holds 1,861 ratings of all 146 photos by 23 raters, 12–14 per photo, as of 2026-12-02; Swanand)
+- [ ] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling (in progress: ICC and ceiling reported, split-half 0.65–0.69 at ~12.7 raters/photo, ~23–27 needed for 0.8; one rater vs rest SRCC ≈ 0.46. `experiments/E2_human_ceiling_real_v1/`, Swanand)
+- [x] Fix the held-out real-photo test split (never trained on): Swanand, 2026-12-04. 30 of 146 photos, stratified by room type and overall score: `data/real_interiors/splits/test_v1.txt`
 - [ ] Photo twins (exposure, blur, noise, crop, white balance) and E2 photo-vs-design test
 - [ ] Anchor banks: 5 images per score level
 - [ ] CLIP/SigLIP + MLP probe baseline
-- [ ] Ratings CSV in `prepare-custom` format to Shammy and Swanand
+- [x] Ratings CSV in `prepare-custom` format to Shammy and Swanand: Swanand, 2026-12-04. `data/real_interiors/ratings/ratings_long.csv` (anonymised, 4 items), refresh with `judge export-ratings`
 
 ## Stream 3: Training data and real-photo collection (Swanand)
 
