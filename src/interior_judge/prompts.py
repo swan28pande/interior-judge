@@ -79,6 +79,16 @@ def build_prompt(dimension: str) -> str:
     )
 
 
+def build_score_only_prompt(dimension: str) -> str:
+    """Same rubric and scale as build_prompt, but the answer is one digit. Used for score-SFT
+    training and evaluation, where the target is a single token and the expected score can be
+    read from the probabilities of the tokens "1".."5"."""
+    return (
+        f"Rate this interior image on ONE dimension.\n\n{DIMENSIONS[dimension]}\n\n{scale_for(dimension)}\n\n"
+        "Reply with only the score: a single digit from 1 to 5."
+    )
+
+
 _SCORE_PATTERNS = [
     re.compile(r'"score"\s*:\s*"?([1-5](?:\.\d+)?)'),
     re.compile(r"\bscore\b[^0-9]{0,15}([1-5](?:\.\d+)?)\s*(?:/\s*5)?", re.I),
@@ -90,6 +100,8 @@ def parse_response(text: str | None) -> tuple[float | None, str | None]:
     """Return (score, reasoning). The score is None when no score can be found."""
     if not text:
         return None, None
+    if re.fullmatch(r"\s*[1-5]\s*", text):  # score-only answer
+        return float(text.strip()), None
     for m in re.finditer(r"\{.*?\}", text, re.S):
         try:
             obj = json.loads(m.group(0))

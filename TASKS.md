@@ -21,7 +21,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 
 4B training moved here from Stream 3 on 2026-12-01 (Swanand's decision). Train on Colab from `Qwen/Qwen3-VL-4B-Instruct`; evaluate every 4B model the same way (vLLM on Colab + `judge run --exp`), including the zero-shot base.
 
-- [ ] Colab setup: Qwen3-VL-4B-Instruct, LoRA (PEFT), merge, vLLM server, `judge run --exp`
+- [ ] Colab setup: Qwen3-VL-4B-Instruct, LoRA (PEFT), merge, vLLM server, `judge run --exp` (in progress: LoRA chosen 2026-12-05; score-only LoRA train/eval/merge scripts and Colab steps in `training/`, not yet run on a GPU; Swanand)
 - [ ] Zero-shot Qwen3-VL-4B baseline on the 200 E1 images
 - [ ] Score-SFT baseline
 - [ ] Train RoomRank-4B (order-symmetric loss, twin invariance loss, anchor-bank scoring)
@@ -44,6 +44,6 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [x] Collect real interior photos: 146 photos in `data/real_interiors/` (Open Images + Unsplash, 5 room types, `metadata.csv` with credits): Swanand, 2026-11-30
 - [ ] Register Unsplash downloads (68 pending, API limit 50/hour)
 - [ ] Hand the real photos to Prajna for rating
-- [ ] Build SA-BENCH pair data (same seed room, weighted by |ΔMOS|) and soft labels
+- [ ] Build SA-BENCH pair data (same seed room, weighted by |ΔMOS|) and soft labels (in progress: soft labels and score-only SFT data done, `judge build-sft`; real train split 464 records; SA-BENCH train 14,227 images pending download on Colab; pairs not started; SA-BENCH has no seed-room column, only id and generator model; Swanand)
 - [ ] SA-BENCH photo twins for the twin-invariance training data
 - [ ] Hand pair data, soft labels and twins to Shammy for training

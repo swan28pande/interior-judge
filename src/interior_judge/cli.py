@@ -69,6 +69,11 @@ def main() -> None:
     pt.add_argument("--name", default="twins-real-v1")
     pt.add_argument("--source-manifest", default="real-v1", help="labels and images to twin")
 
+    pf = sub.add_parser("build-sft", help="score-only SFT data with soft labels (real train split, SA-BENCH train)")
+    pf.add_argument("--source", choices=["real", "sa-bench", "all"], default="all")
+
+    sub.add_parser("download-sa-bench", help="download all SA-BENCH images (~18k; run on Colab, several GB)")
+
     pm = sub.add_parser("models", help="list OpenRouter vision models")
     pm.add_argument("--free", action="store_true")
 
@@ -188,6 +193,29 @@ def main() -> None:
         path = _write_manifest(a.name, items)
         print(f"{len(rows)} twins ({len(images)} photos x {len(VARIANTS)} variants) -> "
               f"{out_dir.relative_to(PROJECT_ROOT)}\n{len(items)} items -> {path.relative_to(PROJECT_ROOT)}")
+
+    elif a.cmd == "build-sft":
+        import collections
+        from .ratings_db import RATINGS_DIR, REAL_DIR
+        from .sft import build_real, build_sa_bench, write
+        if a.source in ("real", "all"):
+            recs = build_real(RATINGS_DIR / "ratings_long.csv", REAL_DIR / "splits" / "test_v1.txt", REAL_DIR)
+            out = write(recs, "real_train")
+            print(f"real: {len(recs)} records ({len({r['image'] for r in recs})} photos) -> "
+                  f"{out.relative_to(PROJECT_ROOT)}; targets {dict(sorted(collections.Counter(r['target'] for r in recs).items()))}")
+        if a.source in ("sa-bench", "all"):
+            recs, missing = build_sa_bench(PROJECT_ROOT / "data" / "sa-bench")
+            out = write(recs, "sa-bench_train")
+            print(f"sa-bench: {len(recs)} records -> {out.relative_to(PROJECT_ROOT)}; "
+                  f"{missing} train images not downloaded yet")
+
+    elif a.cmd == "download-sa-bench":
+        from huggingface_hub import snapshot_download
+        from .data import SA_BENCH_REPO
+        root = PROJECT_ROOT / "data" / "sa-bench"
+        snapshot_download(SA_BENCH_REPO, repo_type="dataset", local_dir=root,
+                          allow_patterns=["images/*", "annotations/*"], max_workers=16)
+        print(f"SA-BENCH images and annotations in {root.relative_to(PROJECT_ROOT)}; next: judge build-sft")
 
     elif a.cmd == "models":
         from .client import list_models

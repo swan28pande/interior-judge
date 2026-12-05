@@ -1,0 +1,5 @@
+# Colab GPU only (not needed on a Mac). Install with: pip install -e . -r training/requirements.txt
+torch>=2.5
+transformers>=4.57   # Qwen3-VL support
+peft>=0.13
+accelerate>=1.0
