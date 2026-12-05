@@ -80,6 +80,7 @@ The real-photo ratings live in the Supabase rating app. Set `SUPABASE_KEY` in `.
 ```bash
 uv run judge export-ratings      # -> data/real_interiors/ratings/ratings_long.csv (anonymised rater ids)
 uv run judge reliability --exp E2_human_ceiling_real_v4 --score-col score_z   # ICC, split-half, rater-vs-rest
+uv run judge make-twins          # photo twins (same room, photo changed) -> data/twins/twins-real-v1/ + manifest
 uv run judge make-real-split     # frozen held-out test split -> data/real_interiors/splits/ (refuses to overwrite)
 uv run judge prepare-custom data/real_interiors/ratings/ratings_long.csv --name real-v1 --image-root data/real_interiors --score-col score_z
 ```

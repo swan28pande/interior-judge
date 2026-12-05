@@ -34,7 +34,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [ ] Pilot: ~50 photos × ~30 raters (note: the Supabase rating app already holds 1,861 ratings of all 146 photos by 23 raters, 12–14 per photo, as of 2026-12-02; Swanand)
 - [x] Scale raters until split-half reliability ≥ 0.8; report ICC and human ceiling: Swanand, 2026-12-04. Reached without new raters by excluding 3 careless raters and z-scoring per rater: split-half 0.82 overall (colour 0.81, photo 0.81, layout 0.78); one rater vs rest SRCC ≈ 0.52. `experiments/E2_human_ceiling_real_v4/`
 - [x] Fix the held-out real-photo test split (never trained on): Swanand, 2026-12-04. 30 of 146 photos, stratified by room type and overall score: `data/real_interiors/splits/test_v1.txt`
-- [ ] Photo twins (exposure, blur, noise, crop, white balance) and E2 photo-vs-design test
+- [ ] Photo twins (exposure, blur, noise, crop, white balance) and E2 photo-vs-design test (in progress: twins done for the 146 real photos, 13 variants incl. `amateurize`/`enhance` against the source confound, `judge make-twins`, `experiments/E2_photo_twins_real_v1/`; judge test not run yet; Swanand)
 - [ ] Anchor banks: 5 images per score level
 - [ ] CLIP/SigLIP + MLP probe baseline
 - [x] Ratings CSV in `prepare-custom` format to Shammy and Swanand: Swanand, 2026-12-04. `data/real_interiors/ratings/ratings_long.csv` (anonymised, 4 items), refresh with `judge export-ratings`

@@ -65,6 +65,10 @@ def main() -> None:
     ps.add_argument("--seed", type=int, default=0)
     ps.add_argument("--version", default="v1")
 
+    pt = sub.add_parser("make-twins", help="photo twins of the real photos (same room, photo changed)")
+    pt.add_argument("--name", default="twins-real-v1")
+    pt.add_argument("--source-manifest", default="real-v1", help="labels and images to twin")
+
     pm = sub.add_parser("models", help="list OpenRouter vision models")
     pm.add_argument("--free", action="store_true")
 
@@ -156,6 +160,34 @@ def main() -> None:
         from .ratings_db import RATINGS_DIR, REAL_DIR
         info = make_real_split(RATINGS_DIR / "ratings_long.csv", REAL_DIR / "splits", a.n_test, a.seed, a.version)
         print(json.dumps(info, indent=2))
+
+    elif a.cmd == "make-twins":
+        from .data import load_manifest, _write_manifest
+        from .ratings_db import REAL_DIR
+        from .twins import VARIANTS, make_twins
+        src_items = load_manifest(a.source_manifest)
+        images = sorted({PROJECT_ROOT / it["image_path"] for it in src_items})
+        test = set((REAL_DIR / "splits" / "test_v1.txt").read_text().split())
+        test_names = {Path(t).name for t in test}
+        out_dir = PROJECT_ROOT / "data" / "twins" / a.name
+        rows = make_twins(images, out_dir, test_names)
+        by_img = {}
+        for r in rows:
+            by_img.setdefault(r["source_image"], []).append(r)
+        items = []
+        for it in src_items:  # one item per (source item, variant): labels are the original's
+            for r in by_img[Path(it["image_path"]).name]:
+                items.append({
+                    **it,
+                    "item_id": f"{a.name}/{it['dimension']}/{r['variant']}/{r['source_image']}",
+                    "dataset": a.name,
+                    "image_path": str(Path(r["twin_path"]).relative_to(PROJECT_ROOT)),
+                    "meta": {**it["meta"], "source_item": it["item_id"], "variant": r["variant"],
+                             "expected_photo_quality": r["expected_photo_quality"], "split": r["split"]},
+                })
+        path = _write_manifest(a.name, items)
+        print(f"{len(rows)} twins ({len(images)} photos x {len(VARIANTS)} variants) -> "
+              f"{out_dir.relative_to(PROJECT_ROOT)}\n{len(items)} items -> {path.relative_to(PROJECT_ROOT)}")
 
     elif a.cmd == "models":
         from .client import list_models
