@@ -8,8 +8,9 @@ the softmax over those five digit tokens (`--loss hard` uses the rounded MOS ins
 At evaluation the score is the expected value sum_k k * P(k | digits), which is continuous and
 ranks better than the argmax digit. SRCC/PLCC come from interior_judge.metrics (CLAUDE.md).
 
-LoRA: rank 64 on every linear layer of the language model; the vision-language merger is
-trained fully (modules_to_save); the vision encoder stays frozen.
+LoRA: rank 64 / alpha 128 on every linear layer of the language model; the vision encoder and
+the vision-language merger stay frozen (as in SA-IQA's 0.849 Qwen3-VL-4B run and Qwen's own LoRA
+recipe; --train-merger trains the merger too). Defaults and their sources: training/README.md.
 
 Example (Colab, after `pip install -e . -r training/requirements.txt` and `judge build-sft`):
     python training/train_score_lora.py --train data/sft/score_only/sa-bench_train.jsonl \
@@ -123,16 +124,17 @@ def main() -> None:
     ap.add_argument("--rank", type=int, default=64)
     ap.add_argument("--alpha", type=int, default=128)
     ap.add_argument("--dropout", type=float, default=0.05)
-    ap.add_argument("--no-merger", action="store_true", help="do not train the vision-language merger")
+    ap.add_argument("--train-merger", action="store_true", help="also train the vision-language merger fully")
     ap.add_argument("--lr", type=float, default=1e-4)
-    ap.add_argument("--epochs", type=float, default=2)
+    ap.add_argument("--epochs", type=float, default=3)
     ap.add_argument("--max-steps", type=int, default=0)
     ap.add_argument("--batch", type=int, default=4)
-    ap.add_argument("--grad-accum", type=int, default=4)
+    ap.add_argument("--grad-accum", type=int, default=16, help="effective batch = batch x grad-accum (default 64)")
     ap.add_argument("--warmup", type=float, default=0.03)
     ap.add_argument("--loss", choices=["soft", "hard"], default="soft")
     ap.add_argument("--max-side", type=int, default=1024)
-    ap.add_argument("--eval-every", type=int, default=200, help="optimizer steps")
+    ap.add_argument("--eval-every", type=int, default=50, help="optimizer steps")
+    ap.add_argument("--subset", type=int, default=0, help="train on N random training images (hyperparameter search)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
 
@@ -148,6 +150,11 @@ def main() -> None:
         train, val = recs, load_records(a.val)
     else:
         train, val = split_by_image(recs, a.val_frac, a.seed)
+    if a.subset:
+        keep = sorted({r["image"] for r in train})
+        random.Random(a.seed).shuffle(keep)
+        keep = set(keep[: a.subset])
+        train = [r for r in train if r["image"] in keep]
     leak = {r["image"] for r in train} & {r["image"] for r in val}
     assert not leak, f"{len(leak)} images in both train and val"
     assert all(r.get("split") == "train" for r in train), "non-train records in --train"
@@ -173,10 +180,10 @@ def main() -> None:
     assert n_target > 0, "no language-model linear layers matched; check module names"
     merger = sorted({n.split(".")[-1] for n in names if n.endswith("merger")})
     cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=a.dropout, target_modules=target,
-                     modules_to_save=None if a.no_merger else (merger or None))
+                     modules_to_save=(merger or None) if a.train_merger else None)
     model = get_peft_model(model, cfg)
     model.print_trainable_parameters()
-    print(f"LoRA on {n_target} language-model linear layers; merger trained: {bool(merger) and not a.no_merger}")
+    print(f"LoRA on {n_target} language-model linear layers; merger trained: {bool(merger) and a.train_merger}")
 
     coll = Collator(processor, a.max_side)
     tl = DataLoader(train, batch_size=a.batch, shuffle=True, collate_fn=coll, num_workers=2, drop_last=True)
