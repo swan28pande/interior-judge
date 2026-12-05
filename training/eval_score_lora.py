@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--adapter", required=True, help="checkpoint dir from train_score_lora.py (best/ or last/)")
+    ap.add_argument("--adapter", default="none", help="checkpoint dir from train_score_lora.py (best/ or last/); 'none' = zero-shot base model")
     ap.add_argument("--model", default="Qwen/Qwen3-VL-4B-Instruct")
     ap.add_argument("--revision", default="main")
     ap.add_argument("--manifest", required=True)
@@ -54,11 +54,12 @@ def main() -> None:
     out = experiment.exp_dir(a.exp) / "raw" / (a.name.replace("/", "__") + ".jsonl")
 
     dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    processor = AutoProcessor.from_pretrained(a.adapter)
+    zero_shot = a.adapter == "none"
+    processor = AutoProcessor.from_pretrained(a.model, revision=a.revision) if zero_shot else AutoProcessor.from_pretrained(a.adapter)
     processor.tokenizer.padding_side = "left"
     digit_ids = torch.tensor([processor.tokenizer.encode(d, add_special_tokens=False)[0] for d in DIGITS], device="cuda")
     base = AutoModelForImageTextToText.from_pretrained(a.model, revision=a.revision, torch_dtype=dtype).to("cuda")
-    model = PeftModel.from_pretrained(base, a.adapter).eval()
+    model = (base if zero_shot else PeftModel.from_pretrained(base, a.adapter)).eval()
 
     started = experiment.now()
     with out.open("w") as f, torch.no_grad():

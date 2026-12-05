@@ -125,6 +125,7 @@ def main() -> None:
     ap.add_argument("--alpha", type=int, default=128)
     ap.add_argument("--dropout", type=float, default=0.05)
     ap.add_argument("--train-merger", action="store_true", help="also train the vision-language merger fully")
+    ap.add_argument("--init-adapter", help="continue training this LoRA checkpoint (e.g. the SA-BENCH model) instead of a new one")
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--epochs", type=float, default=3)
     ap.add_argument("--max-steps", type=int, default=0)
@@ -181,7 +182,11 @@ def main() -> None:
     merger = sorted({n.split(".")[-1] for n in names if n.endswith("merger")})
     cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=a.dropout, target_modules=target,
                      modules_to_save=(merger or None) if a.train_merger else None)
-    model = get_peft_model(model, cfg)
+    if a.init_adapter:  # second stage: same adapter, trained further (its own LoRA config is kept)
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, a.init_adapter, is_trainable=True)
+    else:
+        model = get_peft_model(model, cfg)
     model.print_trainable_parameters()
     print(f"LoRA on {n_target} language-model linear layers; merger trained: {bool(merger) and a.train_merger}")
 

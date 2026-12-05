@@ -22,6 +22,7 @@ def main() -> None:
                     help="images per human score level 1-5, per dimension (0 = everything)")
     pp.add_argument("--sampling", default="stratified", choices=["stratified", "random"])
     pp.add_argument("--seed", type=int, default=0)
+    pp.add_argument("--name", help="manifest name (default sa-bench_<split>); e.g. sa-bench_test_full with --n-per-level 0")
 
     pc = sub.add_parser("prepare-custom", help="build a manifest from your own ratings CSV")
     pc.add_argument("ratings_csv", type=Path)
@@ -82,7 +83,7 @@ def main() -> None:
     if a.cmd == "prepare":
         from .data import DIMENSIONS, prepare_sa_bench
         dims = DIMENSIONS if a.dimensions == "all" else a.dimensions.split(",")
-        path = prepare_sa_bench(dims, a.split, a.n_per_level, a.sampling, a.seed)
+        path = prepare_sa_bench(dims, a.split, a.n_per_level, a.sampling, a.seed, name=a.name)
         print(f"Manifest: {path.relative_to(PROJECT_ROOT)}")
 
     elif a.cmd == "prepare-custom":

@@ -81,6 +81,7 @@ def prepare_sa_bench(
     sampling: str = "stratified",
     seed: int = 0,
     workers: int = 8,
+    name: str | None = None,
 ) -> Path:
     root = DATA_DIR / "sa-bench"
     items: list[dict] = []
@@ -120,7 +121,7 @@ def prepare_sa_bench(
     for it in items:
         counts[it["dimension"]] += 1
     print("Items per dimension:", dict(counts))
-    return _write_manifest(f"sa-bench_{split}", items)
+    return _write_manifest(name or f"sa-bench_{split}", items)
 
 
 def prepare_custom(ratings_csv: Path, name: str, image_root: Path | None = None,
