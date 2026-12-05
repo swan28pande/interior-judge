@@ -36,12 +36,22 @@ DIMENSIONS = {
         "Lighting: illumination quality, realism of shadows and reflections, consistency of "
         "light sources, and the atmosphere the lighting creates."
     ),
-    "overall": (
-        "Overall interior design quality: how good the design itself is, considering layout, "
-        "harmony of style and color, materials, lighting and how pleasant the space would be "
-        "to live in. Judge the design, not the photo quality."
-    ),
 }
+
+# Real-photo rubric: the exact wording the human raters saw in the rating app (title, question,
+# and the labels under 1 and 5). Keep these identical to the app; CLAUDE.md requires one wording
+# for raters, frontier judges and RoomRank.
+REAL_RUBRIC = {
+    "overall": ("Overall design", "How good is the room’s design as a whole?", "Very poor", "Excellent"),
+    "color_combination": ("Color combination", "Do the colors and materials work well together?",
+                          "Clashing", "Harmonious"),
+    "layout_function": ("Layout and function", "Is the furniture well placed and the space practical to use?",
+                        "Awkward", "Well planned"),
+    "photo_quality": ("Photo quality", "Is the photo itself sharp, well lit and well framed?",
+                      "Very poor", "Excellent"),
+}
+for _dim, (_title, _question, _lo, _hi) in REAL_RUBRIC.items():
+    DIMENSIONS[_dim] = f"{_title}: {_question}"
 
 SCALE = (
     "Scale:\n"
@@ -53,9 +63,17 @@ SCALE = (
 )
 
 
+def scale_for(dimension: str) -> str:
+    """SA-BENCH dimensions use the 5-level SCALE; real-photo items use the app's end labels."""
+    if dimension in REAL_RUBRIC:
+        _, _, lo, hi = REAL_RUBRIC[dimension]
+        return f"Scale: 1 to 5, where 1 = {lo} and 5 = {hi}."
+    return SCALE
+
+
 def build_prompt(dimension: str) -> str:
     return (
-        f"Rate this interior image on ONE dimension.\n\n{DIMENSIONS[dimension]}\n\n{SCALE}\n\n"
+        f"Rate this interior image on ONE dimension.\n\n{DIMENSIONS[dimension]}\n\n{scale_for(dimension)}\n\n"
         "Look carefully at the image first. Then reply with ONLY a JSON object, no markdown:\n"
         '{"reasoning": "<one or two sentences>", "score": <integer 1-5>}'
     )

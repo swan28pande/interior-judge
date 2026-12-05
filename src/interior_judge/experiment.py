@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from . import PROJECT_ROOT
-from .prompts import DIMENSIONS, PROMPT_VERSION, SCALE, SYSTEM, build_prompt
+from .prompts import DIMENSIONS, PROMPT_VERSION, SYSTEM, build_prompt, scale_for
 
 EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"
 
@@ -63,7 +63,7 @@ def init(name: str, manifest: str, items: list[dict]) -> Path:
         "manifest_sha256": _sha256(manifest_text),
         "prompt_version": PROMPT_VERSION,
         "system_prompt": SYSTEM,
-        "scale": SCALE,
+        "scales": {dim: scale_for(dim) for dim in dims},
         "user_prompts": {dim: build_prompt(dim) for dim in dims},
         "dimension_definitions": {dim: DIMENSIONS[dim] for dim in dims},
         "image_encoding": "RGB JPEG q90, longest side <= 1024 px, base64 data URL",

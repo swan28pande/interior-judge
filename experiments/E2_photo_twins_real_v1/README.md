@@ -60,4 +60,4 @@ Run a judge on the twins and measure, per variant:
 - **photo sensitivity:** the change in the photo-quality score (should go in the expected direction);
 - **source flip:** whether `amateurize` on Unsplash and `enhance` on Open Images close the 0.8-point source gap.
 
-This needs `prompts.py` entries for `photo_quality`, `color_combination` and `layout_function`, worded as in the rating app.
+The prompts now exist: `REAL_RUBRIC` in `prompts.py` uses the rating app's exact wording (added 2026-12-05).
