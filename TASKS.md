@@ -15,7 +15,7 @@ Full plan: [research/proposal.md](research/proposal.md). Mark a task done with `
 - [ ] E1: score-only vs evidence-first prompt
 - [ ] E1: pairwise in both orders (accuracy, order consistency)
 - [ ] E1: isotonic calibration of 1–5 scores
-- [ ] E2: rerun the best setup on the real photos
+- [x] E2: rerun the best setup on the real photos: Swanand, 2026-12-05. Gemini 3.8 Flash, 146 photos × 4 items: SRCC overall 0.59, colour 0.58, layout 0.58, photo 0.64 (one lay rater ≈ 0.52; ceiling ≈ 0.8). `experiments/E2_real_frontier_v1/`
 - [ ] E4: score every RoomRank checkpoint with the same metrics
 - [ ] Hand the best prompt and frontier rationales to Swanand
 

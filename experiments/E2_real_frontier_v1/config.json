@@ -1,0 +1,32 @@
+{
+  "name": "E2_real_frontier_v1",
+  "created_at": "2026-12-05T05:22:37+00:00",
+  "manifest": "real-v1",
+  "n_items": 584,
+  "manifest_sha256": "8ea9404c84528939dcf90b5002cf00877ecbf8d4198e254461033bb8e240bb6c",
+  "prompt_version": "v1",
+  "system_prompt": "You are an experienced interior designer and architectural photographer acting as an expert judge. You rate interior images strictly and consistently, using the full 1-5 scale. Your score must reflect only the dimension you are asked about.",
+  "scales": {
+    "color_combination": "Scale: 1 to 5, where 1 = Clashing and 5 = Harmonious.",
+    "layout_function": "Scale: 1 to 5, where 1 = Awkward and 5 = Well planned.",
+    "overall": "Scale: 1 to 5, where 1 = Very poor and 5 = Excellent.",
+    "photo_quality": "Scale: 1 to 5, where 1 = Very poor and 5 = Excellent."
+  },
+  "user_prompts": {
+    "color_combination": "Rate this interior image on ONE dimension.\n\nColor combination: Do the colors and materials work well together?\n\nScale: 1 to 5, where 1 = Clashing and 5 = Harmonious.\n\nLook carefully at the image first. Then reply with ONLY a JSON object, no markdown:\n{\"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "layout_function": "Rate this interior image on ONE dimension.\n\nLayout and function: Is the furniture well placed and the space practical to use?\n\nScale: 1 to 5, where 1 = Awkward and 5 = Well planned.\n\nLook carefully at the image first. Then reply with ONLY a JSON object, no markdown:\n{\"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "overall": "Rate this interior image on ONE dimension.\n\nOverall design: How good is the room\u2019s design as a whole?\n\nScale: 1 to 5, where 1 = Very poor and 5 = Excellent.\n\nLook carefully at the image first. Then reply with ONLY a JSON object, no markdown:\n{\"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "photo_quality": "Rate this interior image on ONE dimension.\n\nPhoto quality: Is the photo itself sharp, well lit and well framed?\n\nScale: 1 to 5, where 1 = Very poor and 5 = Excellent.\n\nLook carefully at the image first. Then reply with ONLY a JSON object, no markdown:\n{\"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}"
+  },
+  "dimension_definitions": {
+    "color_combination": "Color combination: Do the colors and materials work well together?",
+    "layout_function": "Layout and function: Is the furniture well placed and the space practical to use?",
+    "overall": "Overall design: How good is the room\u2019s design as a whole?",
+    "photo_quality": "Photo quality: Is the photo itself sharp, well lit and well framed?"
+  },
+  "image_encoding": "RGB JPEG q90, longest side <= 1024 px, base64 data URL",
+  "git": {
+    "commit": "0c61519ecb0a9bacba4f7bf103d48532adcba0b3",
+    "dirty": false
+  }
+}

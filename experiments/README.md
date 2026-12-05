@@ -10,5 +10,6 @@ One folder per experiment, created by `judge run --exp <name>`. Each holds its c
 | [E2_human_ceiling_real_v3](E2_human_ceiling_real_v3/README.md) | Same, careless raters r09, r10, r13 excluded (20 raters) | 2026-12-04 | Split-half 0.74–0.78; one rater vs rest SRCC ≈ 0.51 |
 | [E2_human_ceiling_real_v4](E2_human_ceiling_real_v4/README.md) | Same 20 raters, per-rater z-scored. **Current reference** | 2026-12-04 | Split-half 0.78–0.82; 0.8 target met on 3 of 4 items |
 | [E2_photo_twins_real_v1](E2_photo_twins_real_v1/README.md) | E2: photo twins of the 146 real photos (13 variants), data only | 2026-12-05 | 1,898 twins; checks pass; judge test not run yet |
+| [E2_real_frontier_v1](E2_real_frontier_v1/README.md) | E2: Gemini 3.8 Flash on the 146 real photos, 4 items, app wording | 2026-12-05 | Overall SRCC 0.59 (one rater 0.52, ceiling 0.82); holds within each photo source |
 
 The earlier pilot (Gemini 3.8 Flash on 100 images, plus pairwise) is in `results/sa-bench_test/`.
