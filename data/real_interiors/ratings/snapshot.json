@@ -1,9 +1,9 @@
 {
-  "exported_at": "2026-12-05T04:47:51+00:00",
+  "exported_at": "2026-12-05T04:50:42+00:00",
   "source": "https://ponzbzlmeooonviqsjpr.supabase.co tables ratings + images (profiles not read)",
-  "n_ratings": 1715,
+  "n_ratings": 1423,
   "n_images": 146,
-  "n_raters": 22,
+  "n_raters": 20,
   "items": {
     "overall_design": "overall",
     "color_combination": "color_combination",
@@ -13,7 +13,9 @@
   "n_ratings_in_supabase": 1861,
   "n_raters_in_supabase": 23,
   "excluded_raters": {
-    "r13": "careless: 146 photos in 7 min (median 2.6 s per photo for 4 items), SRCC with other raters 0.02"
+    "r13": "careless: 146 photos in 7 min (median 2.6 s per photo for 4 items), SRCC with other raters 0.02",
+    "r09": "careless: 146 photos in 12 min (median 4.5 s per photo for 4 items), SRCC with other raters 0.04",
+    "r10": "careless: 146 photos in 13.5 min (median 3.9 s per photo for 4 items), SRCC with other raters 0.01"
   },
   "first_rating": "2026-12-01T04:37:10.842112+00:00",
   "last_rating": "2026-12-02T17:07:59.313243+00:00",
