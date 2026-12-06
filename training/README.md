@@ -2,6 +2,8 @@
 
 **Decision (2026-12-05, Swanand):** train with LoRA first; full fine-tuning only if LoRA stays well below SRCC ≈ 0.8 on SA-BENCH. Training is in Shammy's stream (see `TASKS.md`).
 
+Step-by-step instructions for the whole stream (setup, Colab, search, evaluation, reporting): [`docs/shammy_instructions.md`](../docs/shammy_instructions.md).
+
 ## Hyperparameters and where they come from (looked up 2026-12-05)
 
 The closest prior run is **SA-IQA (SA-BENCH paper, arXiv 2512.05098)**. It fine-tuned **Qwen3-VL-4B on SA-BENCH train** and reached **SRCC 0.849** (Table 5). Recipe: full fine-tuning of the language model with the vision encoder and connector frozen, AdamW, **lr 2e-5, 3 epochs, effective batch 256**, target = rating words (excellent…bad) read out as an expected score. Their LoRA run (Ovis2.5-9B) reached only 0.617. Its settings were rank 32, alpha 64, all linear layers, connector frozen, and "other parameters matched full fine-tuning", which implies **lr 2e-5. That's about 10× lower than LoRA usually needs, and is the most likely reason LoRA looked bad.** These LoRA details come from an extracted summary of their appendix; check Table 8 / App. E.2 in the PDF before citing.
