@@ -26,7 +26,7 @@
   },
   "image_encoding": "RGB JPEG q90, longest side <= 1024 px, base64 data URL",
   "git": {
-    "commit": "0c61519ecb0a9bacba4f7bf103d48532adcba0b3",
+    "commit": "e8498d0e48ccf5273a79afa00c1772a528d07f4c",
     "dirty": false
   }
 }

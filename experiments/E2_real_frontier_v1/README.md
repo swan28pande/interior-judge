@@ -1,7 +1,7 @@
 # E2: Gemini 3.8 Flash on the real photos, v1
 
 **Question:** does the best E1 judge rank real interior photos as well as lay people do?
-**Run:** 2026-12-05, by Swanand. Commit `0c61519`. Cost **$1.17**, 584 requests, 584 parsed, no errors.
+**Run:** 2026-12-05, by Swanand. Commit `e8498d0`. Cost **$1.17**, 584 requests, 584 parsed, no errors.
 **Setup:** all 146 real photos × 4 rubric items (manifest `real-v1`). Prompts use the rating app's exact wording (`REAL_RUBRIC`; check `config.json`). Labels are z-MOS from 20 cleaned raters ([human v4](../E2_human_ceiling_real_v4/README.md)). Temperature 0. All 146 photos are used because a zero-shot judge isn't trained, so it can't leak the test split.
 
 ## Results (SRCC with human z-MOS, 95% CI)

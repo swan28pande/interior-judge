@@ -1,7 +1,7 @@
 # E1: frontier VLMs on SA-BENCH (stratified 200, score-only prompt v1)
 
 **Question:** how well do cheap frontier VLMs score AI-generated interiors on SA-BENCH's four dimensions, compared with human MOS?
-**Run:** 2026-12-01, by Swanand. Commit `8f9b992`. Total cost **$0.61** (OpenRouter).
+**Run:** 2026-12-01, by Swanand. Commit `6615c54`. Total cost **$0.61** (OpenRouter).
 
 ## Setup
 
@@ -55,7 +55,7 @@ Full metrics (PLCC, KRCC, QWK, MAE, accuracy) are in `report/report.md` and `rep
 | `logs/<model>.log` | Console output |
 | `report/` | `report.md`, `metrics.csv`, `coverage.csv` |
 
-`runs.jsonl` shows `"dirty": true` because the new `experiments/` folder was untracked while the runs went. No tracked code had changed since `8f9b992`. That check now ignores untracked files.
+`runs.jsonl` shows `"dirty": true` because the new `experiments/` folder was untracked while the runs went. No tracked code had changed since `6615c54`. That check now ignores untracked files.
 
 ## Next
 
