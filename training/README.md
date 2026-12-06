@@ -62,6 +62,8 @@ python training/train_score_lora.py --train data/sft/score_only/real_train.jsonl
 
 # 2. search (see above), then the main run with the chosen lr: SA-BENCH train (14,227 images); 5% held out for validation
 python training/train_score_lora.py --train data/sft/score_only/sa-bench_train.jsonl --lr <best> --out checkpoints/score-lora-sabench
+# Colab dropped the session? Rerun the same command with --resume: it continues from <out>/last
+# (adapter, optimizer, schedule and step are saved at every eval, i.e. every 50 steps). Put --out on Drive.
 
 # 3. evaluate the same way as the frontier judges
 python training/eval_score_lora.py --adapter checkpoints/score-lora-sabench/best \

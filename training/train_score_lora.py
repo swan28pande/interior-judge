@@ -137,6 +137,8 @@ def main() -> None:
     ap.add_argument("--eval-every", type=int, default=50, help="optimizer steps")
     ap.add_argument("--subset", type=int, default=0, help="train on N random training images (hyperparameter search)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--resume", action="store_true",
+                    help="continue an interrupted run from <out>/last (adapter, optimizer, schedule, step)")
     a = ap.parse_args()
 
     torch.manual_seed(a.seed)
@@ -182,9 +184,13 @@ def main() -> None:
     merger = sorted({n.split(".")[-1] for n in names if n.endswith("merger")})
     cfg = LoraConfig(r=a.rank, lora_alpha=a.alpha, lora_dropout=a.dropout, target_modules=target,
                      modules_to_save=(merger or None) if a.train_merger else None)
-    if a.init_adapter:  # second stage: same adapter, trained further (its own LoRA config is kept)
+    state_path = out / "last" / "trainer_state.pt"
+    if a.resume:
+        assert state_path.exists(), f"nothing to resume: {state_path} missing"
+    start_adapter = str(out / "last") if a.resume else a.init_adapter
+    if start_adapter:  # resume, or second stage: same adapter trained further (its own LoRA config is kept)
         from peft import PeftModel
-        model = PeftModel.from_pretrained(model, a.init_adapter, is_trainable=True)
+        model = PeftModel.from_pretrained(model, start_adapter, is_trainable=True)
     else:
         model = get_peft_model(model, cfg)
     model.print_trainable_parameters()
@@ -200,6 +206,22 @@ def main() -> None:
     run = {"args": vars(a), "n_train": len(train), "n_val": len(val), "steps": steps, "log": []}
     print(f"train {len(train)} records, val {len(val)}, {steps} optimizer steps")
     step, micro, best, t0 = 0, 0, -1.0, time.time()
+    if a.resume:
+        st = torch.load(state_path, map_location=device, weights_only=False)
+        opt.load_state_dict(st["opt"])
+        sched.load_state_dict(st["sched"])
+        step, best, run["log"] = st["step"], st["best"], st["log"]
+        run["resumed_at"] = run.get("resumed_at", []) + [step]
+        torch.manual_seed(a.seed + step)  # new shuffle order for the remaining steps
+        print(f"resumed at step {step}/{steps}, best val SRCC so far {best:.3f}")
+
+    def save_last() -> None:
+        """Resumable checkpoint: adapter + optimizer + schedule + step (written at every eval)."""
+        model.save_pretrained(out / "last")
+        processor.save_pretrained(out / "last")
+        torch.save({"step": step, "best": best, "log": run["log"], "opt": opt.state_dict(),
+                    "sched": sched.state_dict()}, state_path)
+
     model.train()
     while step < steps:
         for batch in tl:
@@ -230,11 +252,11 @@ def main() -> None:
                     best = srcc
                     model.save_pretrained(out / "best")
                     processor.save_pretrained(out / "best")
+                save_last()
                 (out / "run.json").write_text(json.dumps(run, indent=2, default=str))
             if step >= steps:
                 break
-    model.save_pretrained(out / "last")
-    processor.save_pretrained(out / "last")
+    save_last()
     run["best_val_srcc"] = best
     (out / "run.json").write_text(json.dumps(run, indent=2, default=str))
     print(f"done: best val SRCC {best:.3f} -> {out / 'best'}")
