@@ -79,6 +79,36 @@ def build_prompt(dimension: str) -> str:
     )
 
 
+EVIDENCE_PROMPT_VERSION = "evidence-v1"
+
+# What to look for first, per item, for the evidence-first prompt (A1). Concrete observations only.
+EVIDENCE_HINTS = {
+    "distortion": "straight lines, furniture and object shapes, structural alignment, materials and textures",
+    "harmony": "the styles present, the colour palette, materials, and anything that clashes",
+    "layout": "furniture placement, walkways and circulation, focal points, proportion and scale",
+    "lighting": "light sources, shadows and reflections, their consistency, and the mood they create",
+    "overall": "style, colours and materials, furniture placement, and how the room works as a whole",
+    "color_combination": "the main colours and materials and how they work together",
+    "layout_function": "furniture placement, walkways, and how practical the space is to use",
+    "photo_quality": "sharpness, exposure, framing, and any noise or distortion in the photo",
+}
+
+
+def build_evidence_prompt(dimension: str) -> str:
+    """Evidence-first variant of build_prompt: same rubric and scale, but the model lists concrete
+    observations about this one dimension before it scores (A1). parse_response reads `score`."""
+    return (
+        f"Rate this interior image on ONE dimension.\n\n{DIMENSIONS[dimension]}\n\n{scale_for(dimension)}\n\n"
+        f"First list three concrete observations about this dimension only (look at: {EVIDENCE_HINTS[dimension]}). "
+        "Then give your reasoning and the score. Reply with ONLY a JSON object, no markdown:\n"
+        '{"observations": ["<observation>", "<observation>", "<observation>"], '
+        '"reasoning": "<one or two sentences>", "score": <integer 1-5>}'
+    )
+
+
+PROMPTS = {"score": (PROMPT_VERSION, build_prompt), "evidence": (EVIDENCE_PROMPT_VERSION, build_evidence_prompt)}
+
+
 def build_score_only_prompt(dimension: str) -> str:
     """Same rubric and scale as build_prompt, but the answer is one digit. Used for score-SFT
     training and evaluation, where the target is a single token and the expected score can be

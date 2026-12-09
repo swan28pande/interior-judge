@@ -102,12 +102,30 @@ def build_pairs(items: list[dict], n_pairs: int, min_gap: float = 1.0, seed: int
     return pairs
 
 
-def raw_pair_path(manifest: str, model_id: str) -> Path:
-    return RESULTS_DIR / "raw" / manifest / "pairwise" / (model_id.replace("/", "__").replace(":", "_") + ".jsonl")
+def raw_pair_path(manifest: str, model_id: str, exp: str | None = None) -> Path:
+    name = model_id.replace("/", "__").replace(":", "_") + ".jsonl"
+    if exp:
+        from .experiment import exp_dir
+        return exp_dir(exp) / "raw" / "pairwise" / name
+    return RESULTS_DIR / "raw" / manifest / "pairwise" / name
 
 
-async def run_pairs(manifest: str, pairs: list[dict], model: str, rpm: float = 16, concurrency: int = 8) -> None:
-    out = raw_pair_path(manifest, model)
+def both_orders(pairs: list[dict]) -> list[dict]:
+    """Every pair twice: as built (`_ab`) and with the images swapped (`_ba`). Position bias shows up
+    as disagreement between the two."""
+    out = []
+    for p in pairs:
+        out.append({**p, "pair_id": p["pair_id"] + "_ab", "base_id": p["pair_id"], "order": "ab"})
+        out.append({**p, "pair_id": p["pair_id"] + "_ba", "base_id": p["pair_id"], "order": "ba",
+                    "a": p["b"], "b": p["a"], "a_path": p["b_path"], "b_path": p["a_path"],
+                    "a_mos": p["b_mos"], "b_mos": p["a_mos"],
+                    "human_winner": "B" if p["human_winner"] == "A" else "A"})
+    return out
+
+
+async def run_pairs(manifest: str, pairs: list[dict], model: str, rpm: float = 16, concurrency: int = 8,
+                    exp: str | None = None) -> None:
+    out = raw_pair_path(manifest, model, exp)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = set()
     if out.exists():
@@ -149,6 +167,7 @@ async def run_pairs(manifest: str, pairs: list[dict], model: str, rpm: float = 1
             stats["error" if "error" in res else ("ok" if winner else "unparsed")] += 1
             rec = {"pair_id": p["pair_id"], "dimension": p["dimension"], "model": model,
                    "prompt_version": PAIR_PROMPT_VERSION, "winner": winner, "reasoning": reasoning,
+                   "a": p["a"], "b": p["b"], "human_winner": p["human_winner"],
                    **{k: res.get(k) for k in ("content", "finish_reason", "usage", "latency_s", "error")}}
             with out.open("a") as f:
                 f.write(json.dumps(rec) + "\n")
@@ -227,4 +246,109 @@ def pairwise_report(manifest: str, pairs_name: str, pairs: list[dict], model: st
     ]
     path = out_dir / f"pairwise_report_{model.replace('/', '__').replace(':', '_')}.md"
     path.write_text("\n".join(lines))
+    return path
+
+
+# ---------------------------------------------------------------------------------------------
+# Both orders (A2) and 4B models scored on the same pairs from their saved ratings.
+
+def _answers(path: Path) -> dict[str, str]:
+    ans = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            if r.get("prompt_version") == PAIR_PROMPT_VERSION and r.get("winner"):
+                ans[r["pair_id"]] = r["winner"]
+    return ans
+
+
+def order_stats(base_pairs: list[dict], ans: dict[str, str]) -> dict:
+    """Accuracy per order and over both, order consistency, and the share of 'A' answers."""
+    ab, ba, both, consistent, a_share = [], [], [], [], []
+    for p in base_pairs:
+        w1, w2 = ans.get(p["pair_id"] + "_ab"), ans.get(p["pair_id"] + "_ba")
+        truth = p["human_winner"]  # in the ab order
+        if w1:
+            ab.append(w1 == truth)
+            a_share.append(w1 == "A")
+        if w2:
+            ba.append(w2 == ("B" if truth == "A" else "A"))
+            a_share.append(w2 == "A")
+        if w1 and w2:
+            same_image = (w1 == "A") == (w2 == "B")  # the same image won both times
+            consistent.append(same_image)
+            both.append(same_image and w1 == truth)  # right in both orders
+    m = lambda v: float(np.mean(v)) if v else float("nan")
+    return {"n_pairs": len(base_pairs), "answered_ab": len(ab), "answered_ba": len(ba),
+            "acc_ab": m(ab), "acc_ba": m(ba), "acc_mean": m(ab + ba), "acc_both_orders": m(both),
+            "order_consistency": m(consistent), "share_A": m(a_share)}
+
+
+def score_pair_stats(base_pairs: list[dict], scores: dict[str, float]) -> dict:
+    """A judge compared through its 1-5 ratings: the higher-rated image wins (tie = 0.5). Order-consistent
+    by construction."""
+    acc, ties = [], []
+    for p in base_pairs:
+        sa, sb = scores.get(p["a"]), scores.get(p["b"])
+        if sa is None or sb is None:
+            continue
+        ties.append(sa == sb)
+        acc.append(0.5 if sa == sb else float(("A" if sa > sb else "B") == p["human_winner"]))
+    m = lambda v: float(np.mean(v)) if v else float("nan")
+    return {"n_pairs": len(base_pairs), "answered_ab": len(acc), "answered_ba": len(acc), "acc_ab": m(acc),
+            "acc_ba": m(acc), "acc_mean": m(acc), "acc_both_orders": m(acc), "order_consistency": 1.0 if acc else float("nan"),
+            "share_A": float("nan"), "ties": m(ties)}
+
+
+def load_scores(exp: str, name: str) -> dict[str, float]:
+    """item_id -> score from experiments/<exp>/raw/<name>.jsonl (a frontier run or eval_score_lora.py)."""
+    from .experiment import exp_dir
+    f = exp_dir(exp) / "raw" / (name.replace("/", "__").replace(":", "_") + ".jsonl")
+    if not f.exists():
+        raise SystemExit(f"no saved ratings at {f}")
+    out = {}
+    for line in f.read_text().splitlines():
+        r = json.loads(line)
+        if r.get("score") is not None:
+            out[r["item_id"]] = float(r["score"])
+    return out
+
+
+def both_orders_report(manifest: str, pairs_name: str, base_pairs: list[dict], models: list[str],
+                       from_scores: list[tuple[str, str]], exp: str | None = None) -> Path:
+    rows = []
+    for model in models:
+        rows.append({"judge": model, "how": "pairwise, both orders",
+                     **order_stats(base_pairs, _answers(raw_pair_path(manifest, model, exp)))})
+    for sexp, name in from_scores:
+        rows.append({"judge": name, "how": f"from ratings ({sexp})", **score_pair_stats(base_pairs, load_scores(sexp, name))})
+    t = pd.DataFrame(rows)
+    by_dim = []
+    for dim in sorted({p["dimension"] for p in base_pairs}):
+        sub = [p for p in base_pairs if p["dimension"] == dim]
+        for model in models:
+            by_dim.append({"judge": model, "dimension": dim, **order_stats(sub, _answers(raw_pair_path(manifest, model, exp)))})
+        for sexp, name in from_scores:
+            by_dim.append({"judge": name, "dimension": dim, **score_pair_stats(sub, load_scores(sexp, name))})
+    if exp:
+        from .experiment import exp_dir
+        out_dir = exp_dir(exp) / "report"
+    else:
+        out_dir = RESULTS_DIR / manifest
+    out_dir.mkdir(parents=True, exist_ok=True)
+    t.to_csv(out_dir / "pairwise_both_orders.csv", index=False)
+    cols = ["judge", "how", "n_pairs", "acc_ab", "acc_ba", "acc_mean", "acc_both_orders", "order_consistency", "share_A"]
+    bd = pd.DataFrame(by_dim)
+    md = "\n".join([
+        f"# Pairwise in both orders: `{pairs_name}`", "",
+        "Each pair is shown as A-B and as B-A. acc_ab / acc_ba: accuracy in each order; acc_mean: over all answers; "
+        "acc_both_orders: right both times; order_consistency: the same image won both times; share_A: how often "
+        "the judge said 'A' (0.5 = no position bias). 4B models are scored from their 1-5 ratings (tie = 0.5), "
+        "so they are order-consistent by construction.", "",
+        t[cols].round(3).to_markdown(index=False), "",
+        "## Accuracy over both orders, by dimension", "",
+        (bd.pivot_table(index="judge", columns="dimension", values="acc_mean").round(3).to_markdown() if len(bd) else ""), "",
+    ])
+    path = out_dir / "pairwise_both_orders.md"
+    path.write_text(md)
     return path

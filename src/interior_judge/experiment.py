@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 from . import PROJECT_ROOT
-from .prompts import DIMENSIONS, PROMPT_VERSION, SYSTEM, build_prompt, scale_for
+from .prompts import DIMENSIONS, PROMPTS, SYSTEM, scale_for
 
 EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"
 
@@ -47,7 +47,13 @@ def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def init(name: str, manifest: str, items: list[dict]) -> Path:
+def prompt_version(name: str) -> str | None:
+    """The prompt version an experiment folder was created with (None if it has no config)."""
+    f = exp_dir(name) / "config.json"
+    return json.loads(f.read_text()).get("prompt_version") if f.exists() else None
+
+
+def init(name: str, manifest: str, items: list[dict], prompt: str = "score") -> Path:
     """Create the folder and freeze config.json and manifest.jsonl on the first run. Later runs
     must use the same prompt version and items, otherwise the experiment would mix setups."""
     d = exp_dir(name)
@@ -55,13 +61,15 @@ def init(name: str, manifest: str, items: list[dict]) -> Path:
         (d / sub).mkdir(parents=True, exist_ok=True)
     manifest_text = "".join(json.dumps(it) + "\n" for it in items)
     dims = sorted({it["dimension"] for it in items})
+    version, build_prompt = PROMPTS[prompt]
     config = {
         "name": name,
         "created_at": now(),
         "manifest": manifest,
         "n_items": len(items),
         "manifest_sha256": _sha256(manifest_text),
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": version,
+        "prompt": prompt,
         "system_prompt": SYSTEM,
         "scales": {dim: scale_for(dim) for dim in dims},
         "user_prompts": {dim: build_prompt(dim) for dim in dims},
