@@ -1,0 +1,6 @@
+model,dimension,answered,total
+google/gemini-3.8-flash,distortion,50,50
+google/gemini-3.8-flash,harmony,50,50
+google/gemini-3.8-flash,layout,50,50
+google/gemini-3.8-flash,lighting,50,50
+google/gemini-3.8-flash,ALL,200,200
