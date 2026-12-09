@@ -75,7 +75,7 @@ uv run judge run --manifest real-v1 --preset flagship
 uv run judge report --manifest real-v1
 ```
 
-The real-photo ratings live in the Supabase rating app. Set `SUPABASE_KEY` in `.env`, then:
+The real-photo ratings live in the Supabase rating app (source code: [shammykr/image-rating](https://github.com/shammykr/image-rating)). Set `SUPABASE_KEY` in `.env`, then:
 
 ```bash
 uv run judge export-ratings      # -> data/real_interiors/ratings/ratings_long.csv (anonymised rater ids)

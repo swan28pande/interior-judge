@@ -125,7 +125,7 @@ We collected \textbf{146 real interior photos} from two sources, Open Images V7 
 One rubric wording is shared by the human raters, the commercial prompts and our model. Real photos are rated 1--5 on four items: overall design, colour combination, layout and function, and photo quality. The photo-quality item lets us separate ``is this a good room'' from ``is this a good photo''. SA-BENCH images use their own four dimensions with the same 1--5 scale.
 
 \subsection{Human study}
-We built a web app for the rating study (Supabase back end with user accounts). Each rater sees one photo at a time and answers the four items. The server chooses the next photo so that coverage stays balanced across photos, and records the time spent on each rating. Rater names and e-mail addresses are kept out of all exported data; raters are identified only by anonymous IDs.
+We built a web app for the rating study (Supabase back end with user accounts; source code at \url{https://github.com/shammykr/image-rating}). Each rater sees one photo at a time and answers the four items. The server chooses the next photo so that coverage stays balanced across photos, and records the time spent on each rating. Rater names and e-mail addresses are kept out of all exported data; raters are identified only by anonymous IDs.
 
 \subsection{Evaluation protocol}
 \begin{itemize}
