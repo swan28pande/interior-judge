@@ -41,15 +41,23 @@ def main() -> None:
     pr.add_argument("--rpm", type=float, default=16, help="request pacing for :free models")
     pr.add_argument("--parallel-models", action="store_true", help="query all models at once (default: one at a time)")
     pr.add_argument("--exp", help="experiment name: write everything to experiments/<name>/ (see experiment.py)")
+    pr.add_argument("--prompt", choices=["score", "evidence"], default="score",
+                    help="score: reasoning + score (E1); evidence: observations first, then the score (A1)")
 
     pw = sub.add_parser("pairwise", help="A-vs-B comparisons, checked against human rankings")
     pw.add_argument("--manifest", default="sa-bench_test")
-    pw.add_argument("--model", required=True, help="one OpenRouter model id")
-    pw.add_argument("--subset", type=int, default=100, help="build pairs from the same balanced N images as `run --limit N`")
+    pw.add_argument("--model", help="one OpenRouter model id (omit with --from-scores --report-only)")
+    pw.add_argument("--subset", type=int, default=100,
+                    help="build pairs from the same balanced N images as `run --limit N` (0 = all items)")
     pw.add_argument("--n-pairs", type=int, default=100)
     pw.add_argument("--min-gap", type=float, default=1.0, help="minimum human MOS difference for a pair")
     pw.add_argument("--rpm", type=float, default=16)
     pw.add_argument("--report-only", action="store_true")
+    pw.add_argument("--both-orders", action="store_true", help="show every pair as A-B and B-A (position bias)")
+    pw.add_argument("--exp", help="write raw answers and the report to experiments/<name>/")
+    pw.add_argument("--test-split-only", action="store_true", help="real photos: pairs only within the 30 test photos")
+    pw.add_argument("--from-scores", nargs="+", default=[], metavar="EXP:NAME",
+                    help="also score these saved ratings on the same pairs, e.g. E4_real_test_v1:score-lora-sabench")
 
     rp = sub.add_parser("report", help="compute agreement metrics")
     rp.add_argument("--manifest", default="sa-bench_test")
@@ -74,6 +82,15 @@ def main() -> None:
     pf.add_argument("--source", choices=["real", "sa-bench", "all"], default="all")
 
     sub.add_parser("download-sa-bench", help="download all SA-BENCH images (~18k; run on Colab, several GB)")
+
+    pcal = sub.add_parser("calibrate", help="A3: isotonic calibration fit on one experiment, applied to another")
+    pcal.add_argument("--fit-exp", required=True, help="experiment on NON-test images, e.g. E1_sabench_calibration_v1")
+    pcal.add_argument("--fit-model", required=True)
+    pcal.add_argument("--apply-exp", required=True, help="experiment with the test predictions")
+    pcal.add_argument("--apply-model", help="default: same as --fit-model")
+
+    ptw = sub.add_parser("twin-report", help="A4: photo-twins test (does the design score follow the photo?)")
+    ptw.add_argument("--exp", required=True)
 
     pm = sub.add_parser("models", help="list OpenRouter vision models")
     pm.add_argument("--free", action="store_true")
@@ -103,15 +120,20 @@ def main() -> None:
         specs = load_models(None if a.models else a.preset, a.models)
         print(f"{len(items)} items x {len(specs)} models")
         if a.exp:
-            from .experiment import init
-            init(a.exp, a.manifest, items)
-        asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models, a.exp))
+            from .experiment import init as _init
+            _init(a.exp, a.manifest, items, a.prompt)  # freezes the prompt variant in config.json
+        asyncio.run(run(a.manifest, items, specs, a.concurrency, a.rpm, a.parallel_models, a.exp, a.prompt))
 
     elif a.cmd == "pairwise":
         from .data import balanced_subset, load_manifest
-        from .pairwise import build_pairs, pairs_path, pairwise_report, run_pairs
-        items = balanced_subset(load_manifest(a.manifest), a.subset)
-        name = f"{a.manifest}_pairs_s{a.subset}_n{a.n_pairs}_g{a.min_gap:g}"
+        from .pairwise import (both_orders, both_orders_report, build_pairs, pairs_path, pairwise_report,
+                               run_pairs)
+        items = load_manifest(a.manifest)
+        if a.test_split_only:
+            test = set((PROJECT_ROOT / "data/real_interiors/splits/test_v1.txt").read_text().split())
+            items = [it for it in items if "images/" + Path(it["image_path"]).name in test]
+        items = balanced_subset(items, a.subset) if a.subset else items
+        name = f"{a.manifest}{'_test' if a.test_split_only else ''}_pairs_s{a.subset}_n{a.n_pairs}_g{a.min_gap:g}"
         path = pairs_path(name)
         if path.exists():
             pairs = [json.loads(l) for l in path.read_text().splitlines()]
@@ -119,9 +141,27 @@ def main() -> None:
             pairs = build_pairs(items, a.n_pairs, a.min_gap)
             path.write_text("".join(json.dumps(p) + "\n" for p in pairs))
         print(f"{len(pairs)} pairs ({path.relative_to(PROJECT_ROOT)})")
-        if not a.report_only:
-            asyncio.run(run_pairs(a.manifest, pairs, a.model, a.rpm))
-        print(pairwise_report(a.manifest, name, pairs, a.model, items).read_text())
+        if a.exp:
+            from .experiment import exp_dir, init
+            init(a.exp, a.manifest, items)
+            (exp_dir(a.exp) / "pairs.jsonl").write_text(path.read_text())
+        if not a.model and not a.from_scores:
+            raise SystemExit("give --model, or --from-scores with --report-only")
+        if a.model and not a.report_only:
+            asyncio.run(run_pairs(a.manifest, both_orders(pairs) if a.both_orders else pairs, a.model, a.rpm, exp=a.exp))
+        if a.both_orders or a.from_scores:
+            fs = [tuple(x.split(":", 1)) for x in a.from_scores]
+            models = [a.model] if a.model else []
+            if a.exp:  # every model already judged in this folder goes in the same table
+                from .experiment import exp_dir
+                for f in sorted((exp_dir(a.exp) / "raw" / "pairwise").glob("*.jsonl")):
+                    first = f.read_text().split("\n", 1)[0]
+                    m = json.loads(first).get("model") if first else None
+                    if m and m not in models:
+                        models.append(m)
+            print(both_orders_report(a.manifest, name, pairs, models, fs, a.exp).read_text())
+        else:
+            print(pairwise_report(a.manifest, name, pairs, a.model, items).read_text())
 
     elif a.cmd == "report":
         from .data import load_manifest
@@ -217,6 +257,14 @@ def main() -> None:
         snapshot_download(SA_BENCH_REPO, repo_type="dataset", local_dir=root,
                           allow_patterns=["images/*", "annotations/*"], max_workers=16)
         print(f"SA-BENCH images and annotations in {root.relative_to(PROJECT_ROOT)}; next: judge build-sft")
+
+    elif a.cmd == "calibrate":
+        from .metrics import calibration_report
+        print(calibration_report(a.fit_exp, a.fit_model, a.apply_exp, a.apply_model).read_text())
+
+    elif a.cmd == "twin-report":
+        from .metrics import twin_report
+        print(twin_report(a.exp).read_text())
 
     elif a.cmd == "models":
         from .client import list_models

@@ -1,0 +1,16 @@
+model,dimension,answered,total
+qwen3-vl-4b-zeroshot,color_combination,30,30
+qwen3-vl-4b-zeroshot,layout_function,30,30
+qwen3-vl-4b-zeroshot,overall,30,30
+qwen3-vl-4b-zeroshot,photo_quality,30,30
+qwen3-vl-4b-zeroshot,ALL,120,120
+score-lora-sabench,color_combination,30,30
+score-lora-sabench,layout_function,30,30
+score-lora-sabench,overall,30,30
+score-lora-sabench,photo_quality,30,30
+score-lora-sabench,ALL,120,120
+score-lora-sabench-real,color_combination,30,30
+score-lora-sabench-real,layout_function,30,30
+score-lora-sabench-real,overall,30,30
+score-lora-sabench-real,photo_quality,30,30
+score-lora-sabench-real,ALL,120,120

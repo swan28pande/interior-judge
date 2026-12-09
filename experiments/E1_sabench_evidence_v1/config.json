@@ -1,0 +1,33 @@
+{
+  "name": "E1_sabench_evidence_v1",
+  "created_at": "2026-12-09T02:12:02+00:00",
+  "manifest": "sa-bench_test",
+  "n_items": 200,
+  "manifest_sha256": "cdd7cb26da519008676dde9c981738597d66ff53b27188694774abd3e169319c",
+  "prompt_version": "evidence-v1",
+  "prompt": "evidence",
+  "system_prompt": "You are an experienced interior designer and architectural photographer acting as an expert judge. You rate interior images strictly and consistently, using the full 1-5 scale. Your score must reflect only the dimension you are asked about.",
+  "scales": {
+    "distortion": "Scale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)",
+    "harmony": "Scale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)",
+    "layout": "Scale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)",
+    "lighting": "Scale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)"
+  },
+  "user_prompts": {
+    "distortion": "Rate this interior image on ONE dimension.\n\nSpatial distortion: geometric distortion, warped or bent straight lines, deformed furniture or objects, misaligned structural elements, impossible geometry, and unrealistic materials or textures. A high score means the space is geometrically plausible and physically realistic.\n\nScale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)\n\nFirst list three concrete observations about this dimension only (look at: straight lines, furniture and object shapes, structural alignment, materials and textures). Then give your reasoning and the score. Reply with ONLY a JSON object, no markdown:\n{\"observations\": [\"<observation>\", \"<observation>\", \"<observation>\"], \"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "harmony": "Rate this interior image on ONE dimension.\n\nHarmony: stylistic consistency, color coordination, and overall visual cohesion. Judge whether the elements combine into a balanced, visually pleasant composition without clashes or imbalances in style and color.\n\nScale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)\n\nFirst list three concrete observations about this dimension only (look at: the styles present, the colour palette, materials, and anything that clashes). Then give your reasoning and the score. Reply with ONLY a JSON object, no markdown:\n{\"observations\": [\"<observation>\", \"<observation>\", \"<observation>\"], \"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "layout": "Rate this interior image on ONE dimension.\n\nLayout: spatial arrangement, balance, and the positional relationships of key elements (furniture placement, circulation, focal points, proportion and scale). A high score means the arrangement is functional, balanced and sensible for the room's purpose.\n\nScale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)\n\nFirst list three concrete observations about this dimension only (look at: furniture placement, walkways and circulation, focal points, proportion and scale). Then give your reasoning and the score. Reply with ONLY a JSON object, no markdown:\n{\"observations\": [\"<observation>\", \"<observation>\", \"<observation>\"], \"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}",
+    "lighting": "Rate this interior image on ONE dimension.\n\nLighting: illumination quality, realism of shadows and reflections, consistency of light sources, and the atmosphere the lighting creates.\n\nScale:\n1 = bad (severe problems)\n2 = poor (clear problems)\n3 = fair (acceptable, noticeable flaws)\n4 = good (minor flaws only)\n5 = excellent (no meaningful flaws)\n\nFirst list three concrete observations about this dimension only (look at: light sources, shadows and reflections, their consistency, and the mood they create). Then give your reasoning and the score. Reply with ONLY a JSON object, no markdown:\n{\"observations\": [\"<observation>\", \"<observation>\", \"<observation>\"], \"reasoning\": \"<one or two sentences>\", \"score\": <integer 1-5>}"
+  },
+  "dimension_definitions": {
+    "distortion": "Spatial distortion: geometric distortion, warped or bent straight lines, deformed furniture or objects, misaligned structural elements, impossible geometry, and unrealistic materials or textures. A high score means the space is geometrically plausible and physically realistic.",
+    "harmony": "Harmony: stylistic consistency, color coordination, and overall visual cohesion. Judge whether the elements combine into a balanced, visually pleasant composition without clashes or imbalances in style and color.",
+    "layout": "Layout: spatial arrangement, balance, and the positional relationships of key elements (furniture placement, circulation, focal points, proportion and scale). A high score means the arrangement is functional, balanced and sensible for the room's purpose.",
+    "lighting": "Lighting: illumination quality, realism of shadows and reflections, consistency of light sources, and the atmosphere the lighting creates."
+  },
+  "image_encoding": "RGB JPEG q90, longest side <= 1024 px, base64 data URL",
+  "git": {
+    "commit": "292a1c5ae453354ef3c42b7ad66cac01414505cb",
+    "dirty": true
+  }
+}

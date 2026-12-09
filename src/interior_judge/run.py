@@ -16,7 +16,7 @@ from tqdm.asyncio import tqdm
 from . import CONFIG_DIR, PROJECT_ROOT, RESULTS_DIR
 from . import experiment
 from .client import DailyLimitError, OpenRouter, Pacer
-from .prompts import PROMPT_VERSION, SYSTEM, build_prompt, parse_response
+from .prompts import PROMPT_VERSION, PROMPTS, SYSTEM, parse_response
 
 
 def load_models(preset: str | None, models: list[str] | None) -> list[dict]:
@@ -42,23 +42,37 @@ def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _done_ids(path: Path) -> set[str]:
+def _done_ids(path: Path, version: str = PROMPT_VERSION) -> set[str]:
     if not path.exists():
         return set()
     done = set()
     for line in path.read_text().splitlines():
         r = json.loads(line)
-        if r.get("prompt_version") == PROMPT_VERSION and r.get("score") is not None:
+        if r.get("prompt_version") == version and r.get("score") is not None:
             done.add(r["item_id"])
     return done
 
 
+def _observations(text: str | None) -> list | None:
+    """The evidence-first prompt's `observations` list, if the reply has one."""
+    import re
+    for m in re.finditer(r"\{.*\}", text or "", re.S):
+        try:
+            obj = json.loads(m.group(0))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("observations"), list):
+            return obj["observations"]
+    return None
+
+
 async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec: dict,
-                     concurrency: int, rpm: float, exp: str | None = None) -> None:
+                     concurrency: int, rpm: float, exp: str | None = None, prompt: str = "score") -> None:
     model = spec["id"]
+    version, build_prompt = PROMPTS[prompt]
     out = raw_path(manifest, model, exp)
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = _done_ids(out)
+    done = _done_ids(out, version)
     todo = [it for it in items if it["item_id"] not in done]
     # Fixed shuffle: if the quota stops a run early, the partial results still cover every dimension and score level.
     random.Random(0).shuffle(todo)
@@ -94,14 +108,17 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
                 stop.set()
                 return
             score, reasoning = parse_response(res.get("content"))
+            observations = _observations(res.get("content")) if prompt == "evidence" else None
             if score is None and res.get("model_reasoning") and not res.get("content"):
                 score, reasoning = parse_response(res["model_reasoning"])
             stats["error" if "error" in res else ("ok" if score is not None else "unparsed")] += 1
             rec = {
                 "item_id": it["item_id"], "dimension": it["dimension"], "model": model,
-                "prompt_version": PROMPT_VERSION, "score": score, "reasoning": reasoning,
+                "prompt_version": version, "prompt": prompt, "score": score, "reasoning": reasoning,
                 **{k: res.get(k) for k in ("content", "finish_reason", "usage", "latency_s", "error")},
             }
+            if observations is not None:
+                rec["observations"] = observations
             if exp:  # Experiment folders keep everything needed to audit the call.
                 img = PROJECT_ROOT / it["image_path"]
                 rec.update({
@@ -122,7 +139,7 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
         recs = [json.loads(l) for l in out.read_text().splitlines()]
         answered = len({r["item_id"] for r in recs if r.get("score") is not None})
         experiment.log_run(exp, {
-            "model": model, "started_at": started, "finished_at": experiment.now(),
+            "model": model, "prompt": prompt, "prompt_version": version, "started_at": started, "finished_at": experiment.now(),
             "request_params": {"max_tokens": spec.get("max_tokens", 2048),
                                "temperature": spec.get("temperature", 0.0), "extra": spec.get("extra")},
             "attempted": len(todo), **stats, "answered_total": answered, "n_items": len(items),
@@ -133,10 +150,10 @@ async def _run_model(client: OpenRouter, manifest: str, items: list[dict], spec:
 
 
 async def run(manifest: str, items: list[dict], specs: list[dict], concurrency: int, rpm: float,
-              parallel_models: bool, exp: str | None = None) -> None:
+              parallel_models: bool, exp: str | None = None, prompt: str = "score") -> None:
     client = OpenRouter()
     try:
-        jobs = [_run_model(client, manifest, items, s, concurrency, rpm, exp) for s in specs]
+        jobs = [_run_model(client, manifest, items, s, concurrency, rpm, exp, prompt) for s in specs]
         if parallel_models:
             await asyncio.gather(*jobs)
         else:

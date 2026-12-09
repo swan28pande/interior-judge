@@ -1,0 +1,11 @@
+model,dimension,answered,total
+qwen3-vl-4b-zeroshot,distortion,446,446
+qwen3-vl-4b-zeroshot,harmony,1348,1348
+qwen3-vl-4b-zeroshot,layout,1098,1098
+qwen3-vl-4b-zeroshot,lighting,649,649
+qwen3-vl-4b-zeroshot,ALL,3541,3541
+score-lora-sabench,distortion,446,446
+score-lora-sabench,harmony,1348,1348
+score-lora-sabench,layout,1098,1098
+score-lora-sabench,lighting,649,649
+score-lora-sabench,ALL,3541,3541

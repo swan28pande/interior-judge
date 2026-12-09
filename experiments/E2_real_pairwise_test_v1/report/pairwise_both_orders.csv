@@ -1,0 +1,3 @@
+judge,how,n_pairs,answered_ab,answered_ba,acc_ab,acc_ba,acc_mean,acc_both_orders,order_consistency,share_A,ties
+google/gemini-3.8-flash,"pairwise, both orders",100,100,100,0.93,0.96,0.945,0.91,0.93,0.525,
+google/gemini-3.8-flash,from ratings (E2_real_frontier_v1),100,100,100,0.78,0.78,0.78,0.78,1.0,,0.32
