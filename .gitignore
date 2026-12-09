@@ -7,3 +7,4 @@ data/real_interiors/replaced/
 data/real_interiors/unsplash_pending_download_pings.json
 results/raw/
 *.egg-info/
+.DS_Store
