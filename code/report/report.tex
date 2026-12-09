@@ -1,0 +1,432 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../presentation/figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+
+\definecolor{people}{HTML}{264653}
+\definecolor{ours}{HTML}{2A9D8F}
+\definecolor{ai}{HTML}{E76F51}
+\definecolor{soft}{HTML}{E6E6EE}
+
+\newcommand{\srcc}{SRCC}
+
+\title{\textbf{Can AI Judge Interior Design Like People Do?}\\[4pt]
+\large Benchmarking frontier vision-language models on AI-generated and real room photos,\\ and training a small open judge (RoomRank-4B)}
+\author{Swanand Pande \and Shammy Kumar \and Prajna Bhat}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Vision-language models (VLMs) are increasingly used to score room designs, both in design tools and as reward models for image generators, yet their scores are rarely checked against people. We test four commercial VLMs (Gemini~3.8 Flash, GPT-6 Luna, Claude Haiku~5.5 and Qwen3.8 Flash) as judges of interior design on two image sets: 200 AI-generated rooms from SA-BENCH scored by interior designers, and a new set of 146 real interior photos that we collected and had rated by 23 lay people on four aspects. On AI-generated rooms the best commercial model reaches a Spearman rank correlation (\srcc) of only 0.44 with designers; models miss rendering distortions, cannot judge lighting, and compress almost all answers into 3 and 4. On real photos they reach 0.51--0.67, about as good as one extra person (0.52), but much of this comes from a photo-source shortcut. The same model is far more accurate when asked to compare two rooms (88\% of pairs) than when its 1--5 ratings are compared (74\%). We then fine-tune an open 4B model, Qwen3-VL-4B, with LoRA in two stages (SA-BENCH, then 116 real photos). It reaches 0.77 on the 200 AI-generated test images (0.83 on the full 3,541-image test set, close to the 0.85 reported for full fine-tuning) and 0.79 on 30 held-out real photos, above every commercial model we tested. Training on AI-generated rooms alone, however, broke the model on real photos (layout agreement fell from 0.77 to 0.13), which a short real-photo stage repaired.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+Judging whether a room is well designed is subjective, slow and expensive to do with people. Vision-language models (VLMs), which read an image and answer in text, offer a cheap alternative. They are already used as judges in interior-design generation work, for example to score generated rooms on functionality, layout and aesthetics~\cite{idesign}, and as reward models to train image generators~\cite{sabench}. A judge is only useful if its scores agree with people, but that agreement has rarely been measured for interiors, and never on real room photos rated by ordinary people.
+
+The closest prior work, SA-BENCH~\cite{sabench}, scored about 17,800 AI-edited room images with professional interior designers and found that zero-shot commercial models reach a rank correlation of only 0.30--0.39 with designers, with layout and lighting near zero. Fully fine-tuning a 4B model raised this to 0.85, while a cheaper LoRA fine-tune reached only 0.62. More broadly, VLM judges are known to compare better than they score~\cite{mllmjudge,rankbutnotscore}, to inflate and compress absolute scores~\cite{visjudge,beauty}, and to be swayed by presentation such as lighting and composition~\cite{persuasion}.
+
+This leaves three open questions, which structure this report:
+\begin{description}[leftmargin=2.2em,labelwidth=2em]
+\item[Q1] Do commercial VLMs rank room designs like people do, on both AI-generated and real photos?
+\item[Q2] Can a small open model, trained cheaply, match or beat them?
+\item[Q3] Do judges rate the room's design, or the photograph?
+\end{description}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \textbf{A real-photo benchmark.} 146 real interior photos from two sources and five room types, rated 1--5 on four aspects (overall design, colour combination, layout and function, photo quality) by 23 lay raters through a web app we built, with a measured human ceiling and a fixed held-out test split.
+\item \textbf{A measurement of where commercial judges fail.} On both image sets we report rank agreement, score distributions, pairwise versus rating accuracy, order bias, calibration and a photo-source shortcut.
+\item \textbf{RoomRank-4B, a small open judge.} A two-stage LoRA fine-tune of Qwen3-VL-4B that outperforms all four commercial models on AI-generated rooms and on held-out real photos, trained on a single rented GPU.
+\end{enumerate}
+
+%=====================================================================
+\section{Related Work}
+%=====================================================================
+
+\paragraph{Judging interior and spatial aesthetics.}
+SA-BENCH / SA-IQA~\cite{sabench} is the closest work. It contains about 17.8k AI-inpainted interior images rated by interior designers on four dimensions (harmony, layout, lighting, distortion) and reports weak zero-shot performance for frontier models (overall \srcc{} 0.30--0.39), with fine-tuned open models reaching 0.81--0.86. Its images are all AI-generated and its raters are experts; it does not test real photos or lay raters. DART-I~\cite{dart} argues that VLM visual encoders lose the fine layout and lighting cues interiors need. Interior-design generation systems such as I-Design~\cite{idesign} and FlairGPT~\cite{flairgpt} use GPT-4V or LLMs to score generated rooms without validating those scores against people.
+
+\paragraph{VLMs as judges.}
+MLLM-as-a-Judge~\cite{mllmjudge} compared scoring, pairwise comparison and batch ranking across many tasks and found pairwise comparison the most human-like, while scoring diverged; biases and inconsistency persisted even in GPT-4V. ``VLM Judges Can Rank but Cannot Score''~\cite{rankbutnotscore} shows high rank correlation alongside uninformative absolute scores on aesthetics. VisJudge-Bench~\cite{visjudge} finds most models inflate scores and pile up around 4 when judging visualizations. In a pre-registered study of facial attractiveness, MLLMs tracked the human rank order but rated more favourably and in a narrower range than people~\cite{beauty}. Visual Persuasion~\cite{persuasion} shows that composition, lighting and background edits shift VLM decisions, a warning that judges may reward presentation over content.
+
+\paragraph{Training small models to score images.}
+Q-Bench~\cite{qbench} and Q-Align~\cite{qalign} showed that reading out a score from the probabilities of rating tokens, rather than taking the argmax answer, correlates better with human opinion, and that a small model can be taught to score from human ratings. DeQA-Score~\cite{deqa} trains on the full distribution of human ratings as a soft label instead of the mean. Compare2Score~\cite{compare2score} converts pairwise preferences against anchor images into scores. LoRA~\cite{lora} fine-tunes a small set of low-rank adapters, which makes training a 4B model feasible on one GPU.
+
+\paragraph{Gap.}
+No prior work evaluates current VLM judges against lay ratings of real interior photos with a measured human ceiling, a held-out split and a pairwise and calibration analysis, nor trains a $\le$4B interior judge and tests whether training on AI-generated rooms transfers to real photos.
+
+%=====================================================================
+\section{Design}
+%=====================================================================
+
+\subsection{Overview}
+
+Figure~\ref{fig:setup} shows the evaluation design. Every judge, human or model, sees the same image and the same rubric wording, and gives a 1--5 score. We compare the judge's ranking of the images with the human ranking.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.8cm,
+  box/.style={draw=black!25, rounded corners=3pt, fill=soft, minimum width=3.4cm, minimum height=0.8cm, align=center, font=\small},
+  dark/.style={box, fill=people, text=white, draw=none},
+  aibox/.style={box, fill=ai, text=white, draw=none},
+  res/.style={box, fill=ours, text=white, draw=none, minimum width=3.0cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, black!55}]
+\node[box] (img1) {Room image};
+\node[dark, below=of img1] (ppl) {People rate it\\(about 10 each)};
+\node[box, below=of ppl] (hs) {Average rating, 1--5};
+\node[box, right=4.2cm of img1] (img2) {Same room image};
+\node[aibox, below=of img2] (vlm) {AI judge (VLM)\\same rubric};
+\node[box, below=of vlm] (as) {Model score, 1--5};
+\node[box, below right=0.7cm and 0.1cm of hs, fill=white] (cmp) {Rank both sets of scores};
+\node[res, below=of cmp] (out) {SRCC with people};
+\draw[arr] (img1) -- (ppl); \draw[arr] (ppl) -- (hs);
+\draw[arr] (img2) -- (vlm); \draw[arr] (vlm) -- (as);
+\draw[arr] (hs) |- (cmp); \draw[arr] (as) |- (cmp);
+\draw[arr] (cmp) -- (out);
+\draw[dashed, black!40, <->] (img1) -- node[above, font=\footnotesize, text=black!60]{same photo} (img2);
+\end{tikzpicture}
+\caption{Evaluation design. Human and AI judges score the same images with the same rubric; agreement is the Spearman rank correlation (SRCC) between the two sets of scores.}
+\label{fig:setup}
+\end{figure}
+
+\subsection{Datasets}
+
+\paragraph{AI-generated rooms (SA-BENCH).}
+SA-BENCH~\cite{sabench} has 17,768 AI-edited interior images, each scored by interior designers on one of four dimensions: harmony (6,741 images), layout (5,556), lighting (3,245) and distortion (2,226). We use the paper's scene-level split: 14,227 training images and 3,541 test images. For the commercial models, whose API calls are rate-limited, we evaluate a stratified subset of \textbf{200 test images}: for each dimension, 10 images at each rounded human score level from 1 to 5 (so 40 images per level). This subset spans the full quality range by construction; it is not the natural score distribution.
+
+\paragraph{Real photos (ours).}
+We collected \textbf{146 real interior photos} from two sources, Open Images V7 (78 photos, Flickr, Creative Commons licences) and Unsplash (68), covering five room types: bedroom (32), dining room (30), kitchen (30), living room (30) and bathroom (24). The sources differ systematically: Unsplash photos are mostly professional and staged, while Open Images photos are mostly amateur snapshots. A metadata file records the source, author and licence of every photo. Because Unsplash photos may not be redistributed as a collection, the dataset stays private.
+
+\paragraph{Rubric.}
+One rubric wording is shared by the human raters, the commercial prompts and our model. Real photos are rated 1--5 on four items: overall design, colour combination, layout and function, and photo quality. The photo-quality item lets us separate ``is this a good room'' from ``is this a good photo''. SA-BENCH images use their own four dimensions with the same 1--5 scale.
+
+\subsection{Human study}
+We built a web app for the rating study (Supabase back end with user accounts). Each rater sees one photo at a time and answers the four items. The server chooses the next photo so that coverage stays balanced across photos, and records the time spent on each rating. Rater names and e-mail addresses are kept out of all exported data; raters are identified only by anonymous IDs.
+
+\subsection{Evaluation protocol}
+\begin{itemize}
+\item \textbf{Main metric:} Spearman rank correlation (\srcc) between the judge's scores and the mean human score, per dimension and pooled over dimensions (``ALL''). We also report Pearson correlation, quadratic-weighted kappa, mean absolute error and exact and within-one accuracy, all computed by one shared metrics module.
+\item \textbf{Human ceiling:} each rater's agreement with the mean of the other raters (rater-vs-rest \srcc), split-half reliability with the Spearman--Brown correction, and ICC.
+\item \textbf{Pairwise judging:} 100 image pairs per image set, each shown in both orders (A--B and B--A). We report accuracy against the human preference, order consistency (the same image wins both times) and the share of ``A'' answers (0.5 means no position bias). As a control, the same pairs are also decided from the model's separate 1--5 ratings.
+\item \textbf{Photo-source shortcut:} because photo source alone predicts the human score on real photos, we also compute \srcc{} within each source.
+\item \textbf{Held-out test split:} 30 of the 146 real photos (stratified by room type and overall score) are fixed as a test split and never used for training. The remaining 116 are the real-photo training set.
+\end{itemize}
+
+\subsection{RoomRank-4B}
+\label{sec:roomrank}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.6cm,
+  st/.style={draw=black!20, rounded corners=4pt, fill=white, minimum width=2.9cm, minimum height=1.6cm, align=center, font=\small},
+  fin/.style={st, fill=ours, text=white, draw=none},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, black!55}]
+\node[st] (b) {\textbf{Qwen3-VL-4B}\\base model};
+\node[st, right=of b] (s1) {\textbf{Stage 1: LoRA}\\SA-BENCH train\\(AI-generated)};
+\node[st, right=of s1] (s2) {\textbf{Stage 2: LoRA}\\116 real photos};
+\node[fin, right=of s2] (r) {\textbf{RoomRank-4B}\\scores a room 1--5};
+\draw[arr] (b) -- (s1); \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (r);
+\end{tikzpicture}
+\caption{RoomRank-4B training pipeline. Both stages train only LoRA adapters; the vision encoder stays frozen.}
+\label{fig:pipeline}
+\end{figure}
+
+RoomRank-4B starts from the open Qwen3-VL-4B-Instruct model~\cite{qwen3vl}, from the same family as one of the commercial judges. The input is a room image plus the rubric prompt; the output is a single digit from 1 to 5. Two design choices follow the image-quality literature:
+\begin{itemize}
+\item \textbf{Soft labels.} Instead of training on the mean score, the target is the distribution of human ratings over the five digits (DeQA-Score~\cite{deqa}), so rater disagreement is kept. The loss is cross-entropy over the five digit tokens.
+\item \textbf{Expected-score readout.} At inference we read the model's probability for each digit and output $\hat{s} = \sum_{k=1}^{5} k\,P(k)$ (Q-Align~\cite{qalign}). The score is continuous, for example 3.4 instead of 3, which breaks the ties that whole-number answers create.
+\end{itemize}
+Training has two stages (Figure~\ref{fig:pipeline}): stage~1 on SA-BENCH training images, then a short stage~2 on the 116 real training photos, continuing from the stage-1 adapter. The second stage tests whether a small amount of real data repairs any mismatch between AI-generated and real photos.
+
+%=====================================================================
+\section{Implementation}
+%=====================================================================
+
+\subsection{Code base}
+The project is a Python package (\texttt{interior\_judge}) with a command-line tool, \texttt{judge}, that covers the whole pipeline: downloading SA-BENCH, building manifests (one JSON line per image and dimension), running a judge, and writing a report. Prompts live in one module so that the rubric wording is identical for every judge; all metrics come from one metrics module. Each experiment has its own folder with its configuration, the exact manifest, every raw model answer and the generated report, and records the code version it ran with.
+
+\subsection{Commercial judges}
+The four commercial models are called through OpenRouter. Runs are resumable (finished items are skipped on restart) and are executed one model at a time. Besides the default score-only prompt we implemented:
+\begin{itemize}
+\item an \textbf{evidence-first prompt} that asks the model to describe what it sees before scoring;
+\item \textbf{pairwise judging} in both orders, with answers parsed as A or B;
+\item \textbf{isotonic calibration}, which fits a monotone map from model scores to human scores on a separate set of 200 SA-BENCH items and applies it to the test predictions.
+\end{itemize}
+
+\subsection{Human ratings}
+Ratings were collected on 1--2 December 2026: 1,861 ratings from 23 raters, covering all 146 photos with 12--14 raters each. Three raters were excluded as careless, for example one who rated all 146 photos in 7 minutes (a median of 2.6 seconds per photo for four items) and whose ratings had a rank correlation of 0.02 with everyone else. This left \textbf{1,423 ratings from 20 raters}, about 9.7 per photo. To remove differences in how harshly individuals use the scale, each rater's scores are z-scored (with shrinkage towards the group, $k=20$) and mapped back to 1--5.
+
+\subsection{RoomRank training}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Value \\
+\midrule
+Base model & Qwen3-VL-4B-Instruct \\
+Trained parameters & LoRA on all language-model linear layers (2.9\% of weights) \\
+LoRA rank / alpha / dropout & 64 / 128 / 0.05 \\
+Vision encoder and connector & frozen \\
+Loss & soft-label cross-entropy over the digit tokens 1--5 \\
+Optimiser & AdamW, cosine schedule, 3\% warm-up, weight decay 0, gradient clip 1.0 \\
+Learning rate & $1\times10^{-4}$ (chosen from $5\times10^{-5}$, $1\times10^{-4}$, $2\times10^{-4}$) \\
+Effective batch / epochs & 64 / 3, keeping the checkpoint with the best validation \srcc \\
+Image size & longest side 768 px \\
+Stage 1 data & 6,758 SA-BENCH training images (about half), 5\% held out for validation \\
+Stage 2 data & 116 real training photos $\times$ 4 items; lr $2.5\times10^{-5}$, batch 16, 15\% validation \\
+Hardware & one NVIDIA L4 GPU on Google Colab \\
+\bottomrule
+\end{tabular}
+\caption{RoomRank-4B training settings.}
+\label{tab:hparams}
+\end{table}
+
+Training uses Hugging Face Transformers and PEFT on a single Colab L4 GPU (Table~\ref{tab:hparams}). The hyperparameters start from prior work: SA-IQA's full fine-tune of the same model used a learning rate of $2\times10^{-5}$, and its LoRA run, which reached only 0.62, appears to have used a similarly low rate, which is typically about ten times too low for LoRA. We therefore searched the learning rate on a 3,000-image subset (about 141 optimizer steps each) using only the validation split: $5\times10^{-5}$ gave a validation \srcc{} of 0.789, $1\times10^{-4}$ gave 0.802 and $2\times10^{-4}$ gave 0.739. Hard one-hot labels at the chosen rate gave 0.801, essentially the same as soft labels. To fit the GPU budget, images are resized to a longest side of 768 pixels and the main stage-1 run used about half of the training set (6,758 images); its validation \srcc{} rose from 0.46 to 0.85 during training.
+
+Colab sessions disconnect, so the training script saves the adapter, optimizer, learning-rate schedule and step to Google Drive at every evaluation and can resume exactly where it stopped. A Colab notebook wraps setup, the search, the main run and every evaluation so that each step can be rerun after a disconnect.
+
+%=====================================================================
+\section{Evaluation}
+%=====================================================================
+
+\subsection{Human ceiling on real photos}
+The ratings are reliable as an average but individual raters disagree substantially (Table~\ref{tab:ceiling}). The split-half reliability of the mean rating is about 0.8 for every item, so the mean rating is a stable target. A single rater, however, agrees with the rest of the group at only about 0.5, consistent with findings that taste in architecture is more individual than taste in faces or landscapes~\cite{vessel}. We therefore read model \srcc{} on real photos against two reference points: about 0.52 (one extra person) and about 0.8 (the reliability ceiling).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Overall & Colour & Layout \& function & Photo quality \\
+\midrule
+ICC(1,$k$) of the mean rating & 0.83 & 0.82 & 0.79 & 0.82 \\
+Split-half reliability (Spearman--Brown) & 0.82 & 0.81 & 0.78 & 0.81 \\
+One rater vs the rest (median \srcc) & 0.52 & 0.52 & 0.49 & 0.51 \\
+\bottomrule
+\end{tabular}
+\caption{Reliability of the real-photo ratings (146 photos, 20 raters, about 9.7 ratings per photo).}
+\label{tab:ceiling}
+\end{table}
+
+\subsection{Commercial models on AI-generated rooms}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & ALL & Distortion & Harmony & Layout & Lighting \\
+\midrule
+Gemini 3.8 Flash & \textbf{0.438} & \textbf{0.512} & \textbf{0.617} & \textbf{0.569} & 0.140 \\
+GPT-6 Luna & 0.362 & 0.422 & 0.612 & 0.371 & \textbf{0.210} \\
+Qwen3.8 Flash & 0.309 & 0.401 & 0.604 & 0.346 & $-$0.051 \\
+Claude Haiku 5.5 & 0.278 & 0.384 & 0.586 & 0.337 & $-$0.016 \\
+\midrule
+Designers (one vs the rest) & -- & 1.00 & 0.93 & 0.90 & 0.87 \\
+\bottomrule
+\end{tabular}
+\caption{\srcc{} with designer scores on the 200 stratified SA-BENCH test images (50 per dimension). The designer row is a rough ceiling; distortion images have few raters.}
+\label{tab:e1}
+\end{table}
+
+Agreement is weak across the board (Table~\ref{tab:e1}). The best model, Gemini~3.8 Flash, reaches 0.44 overall; lighting is essentially unjudged (at most 0.21, against 0.87 between designers). Two prompt-level fixes did not change this. Asking for evidence before the score gave 0.458 versus 0.438, within noise. Isotonic calibration, fitted on a separate set of images, changed the overall \srcc{} from 0.438 to 0.484 but left the mean absolute error unchanged at 1.02 points, because calibration can re-map scores but cannot create the ranking information the model lacks.
+
+\paragraph{The models miss what people see.}
+Figure~\ref{fig:failures-ai} shows AI-generated images that designers rated 1 and the commercial models rated about 4 on average: furniture whose geometry cannot exist, flat sourceless lighting with a green cast, and clashing colours that the models described as harmonious.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{frontier_failures_sabench.png}
+\caption{AI-generated rooms where people gave 1 out of 5 and the commercial models averaged about 4.}
+\label{fig:failures-ai}
+\end{figure}
+
+\paragraph{The models avoid extreme scores.}
+Across the 200 images, whose true scores are spread evenly over 1--5 by construction, the models answer mostly 3 or 4. Averaged over the four models, 161 of the 200 answers are a 3 or a 4 and only about 2 are a 1; Gemini never answers 1 or 5. These ties limit rank agreement (Figure~\ref{fig:squeeze}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\linewidth]{score_squeeze_sabench.png}
+\caption{Distribution of scores given on the 200 stratified SA-BENCH images: designer scores (40 at each level by construction) versus Gemini~3.8 Flash.}
+\label{fig:squeeze}
+\end{figure}
+
+\subsection{Commercial models on real photos}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Overall & Colour & Layout \& function & Photo quality & \makecell{Overall, within\\one source} \\
+\midrule
+Gemini 3.8 Flash & 0.589 & 0.578 & \textbf{0.576} & 0.644 & 0.44--0.46 \\
+GPT-6 Luna & 0.617 & \textbf{0.645} & 0.562 & 0.683 & 0.38--0.48 \\
+Qwen3.8 Flash & \textbf{0.672} & 0.624 & 0.488 & \textbf{0.699} & 0.50--0.54 \\
+Claude Haiku 5.5 & 0.505 & 0.505 & 0.519 & 0.628 & 0.39--0.46 \\
+\midrule
+One rater vs the rest & 0.52 & 0.52 & 0.49 & 0.51 & -- \\
+\bottomrule
+\end{tabular}
+\caption{\srcc{} with lay raters on all 146 real photos. The last column is computed separately within the Open Images and Unsplash photos.}
+\label{tab:e2}
+\end{table}
+
+On real photos the commercial models reach 0.51--0.67 on overall design (Table~\ref{tab:e2}), roughly the agreement of one extra person. Part of this, however, is a shortcut: the photo source alone predicts the human overall score at \srcc{} 0.59 (professional Unsplash photos average 4.25, Open Images snapshots 3.48). Within a single source, every model drops to 0.38--0.54.
+
+The errors also change direction. On real photos the models are mostly \emph{too harsh} on rooms people liked: warm, traditional or lived-in rooms that the models describe in designer terms such as ``dated''. For example, three photos that people rated 4.1, 3.8 and 4.1 received averages of 2.3, 2.3 and 2.8 from the models. The models are too generous on polished, staged photos and on close-ups in which the room is barely visible (Figure~\ref{fig:failures-real}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{frontier_failures_real.png}
+\caption{Real photos where the commercial models disagree with people: too harsh on rooms people liked, too generous on polished photos.}
+\label{fig:failures-real}
+\end{figure}
+
+\subsection{Comparing two rooms versus rating one}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{AI-generated (SA-BENCH)} & \multicolumn{2}{c}{Real photos} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & Accuracy & Order consistency & Accuracy & Order consistency \\
+\midrule
+Shown two rooms, picks one & \textbf{82.0\%} & 94\% & \textbf{94.5\%} & 93\% \\
+Same pairs, from its 1--5 ratings & 69.5\% & 100\% & 78.0\% & 100\% \\
+\bottomrule
+\end{tabular}
+\caption{Gemini~3.8 Flash on 100 pairs per image set, each pair asked in both orders. Ratings-based decisions are order-consistent by construction.}
+\label{tab:pairwise}
+\end{table}
+
+The same model is much more accurate when shown two rooms and asked which is better than when its separate ratings are compared (Table~\ref{tab:pairwise}); averaged over both image sets, 88\% against 74\%. Unlike earlier reports of frequent verdict flips, we found no position bias: Gemini picked the first image 51\% of the time on SA-BENCH (52.5\% on real photos) and gave the same answer in both orders for 93--94\% of pairs. One caution: 81 of the 100 real-photo pairs set a professional photo against a snapshot, and people always preferred the professional one. Gemini was right on 96\% of those pairs but on 87\% of same-source pairs.
+
+\subsection{RoomRank-4B}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{200 SA-BENCH test images} & 3,541 images \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-7}
+Model & ALL & Distortion & Harmony & Layout & Lighting & ALL \\
+\midrule
+Best commercial (Gemini 3.8 Flash) & 0.438 & 0.512 & 0.617 & 0.569 & 0.140 & -- \\
+Base Qwen3-VL-4B (zero-shot) & 0.178 & 0.368 & 0.698 & 0.090 & $-$0.149 & 0.244 \\
+Ours, stage 1 (SA-BENCH) & \textbf{0.765} & \textbf{0.617} & \textbf{0.902} & \textbf{0.829} & \textbf{0.796} & \textbf{0.826} \\
+Ours, stage 2 (+ real photos) & 0.702 & 0.518 & 0.877 & 0.769 & 0.671 & -- \\
+\midrule
+SA-IQA full fine-tune~\cite{sabench} & -- & -- & -- & -- & -- & 0.849 \\
+SA-IQA LoRA (Ovis2.5-9B)~\cite{sabench} & -- & -- & -- & -- & -- & 0.617 \\
+\bottomrule
+\end{tabular}
+\caption{\srcc{} on AI-generated rooms. The commercial models were only run on the 200-image subset.}
+\label{tab:e3}
+\end{table}
+
+\paragraph{AI-generated rooms.}
+Untrained, the base 4B model is worse than every commercial model (0.18). After stage~1 it reaches 0.77 on the same 200 images, against 0.44 for the best commercial model, and judges lighting (0.80), which no commercial model could (Table~\ref{tab:e3}). On the full 3,541-image test set it reaches 0.826, close to the 0.849 that SA-IQA reported for fully fine-tuning the same model, and far above their LoRA run (0.617), with half the training data. Mean absolute error falls from 1.68 to 0.49 points. Stage~2 costs a little on AI-generated rooms (0.765 to 0.702).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & All four items & Layout \& function \\
+\midrule
+Gemini 3.8 Flash & 0.446 & 0.477 \\
+GPT-6 Luna & 0.488 & 0.703 \\
+Qwen3.8 Flash & 0.638 & 0.646 \\
+Claude Haiku 5.5 & 0.417 & 0.404 \\
+\midrule
+Base Qwen3-VL-4B (zero-shot) & 0.746 & 0.772 \\
+Ours, stage 1 (SA-BENCH only) & 0.453 & 0.132 \\
+Ours, stage 2 (+ real photos) & \textbf{0.789} & \textbf{0.782} \\
+\bottomrule
+\end{tabular}
+\caption{\srcc{} on the 30 held-out real photos (120 photo--item pairs for ``All four items''). Commercial results are their full-set answers restricted to the same 30 photos.}
+\label{tab:e4}
+\end{table}
+
+\paragraph{Real photos.}
+Table~\ref{tab:e4} reports the 30 held-out real photos. Three findings stand out.
+\begin{enumerate}
+\item \textbf{Training on AI-generated rooms alone broke real photos.} Stage~1 dropped from the base model's 0.746 to 0.453, and layout agreement collapsed from 0.772 to 0.132. The model learned SA-BENCH's notion of layout, which concerns AI object-placement errors, rather than what lay people mean by a sensible layout.
+\item \textbf{A short real-photo stage repairs it.} After stage~2 the model reaches 0.789 overall and 0.782 on layout, with a mean absolute error of 0.33 points (base model 0.75), and every one of the 30 test photos is within one point of the human score (Figure~\ref{fig:real-test}).
+\item \textbf{RoomRank-4B is the best judge we tested on real photos,} ahead of every commercial model (0.42--0.64 on the same 30 photos). Its margin over the base model (0.789 versus 0.746) is within noise for 30 photos: it is a recovery, not a win over the base model.
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{4b_layout_before_after.png}
+\caption{Real test photos whose layout the stage-1 model marked down to about 2; after the real-photo stage the scores return close to people's.}
+\label{fig:real-test}
+\end{figure}
+
+\subsection{Checks and limitations}
+\begin{itemize}
+\item \textbf{Measurement and the photo-source shortcut.} The base model's strong real-photo score depends partly on how it is read out and on the shortcut. With whole-number answers like the commercial models, it drops from 0.73 to 0.62 on real photos, commercial level; within a single photo source it drops to 0.48--0.55. Our stage-1 model holds up with whole-number answers on AI-generated rooms (0.743 versus 0.438 for Gemini). RoomRank-4B has not yet been checked within a single photo source.
+\item \textbf{Small real test set.} With 30 test photos, the 95\% confidence interval of an \srcc{} around 0.5 spans roughly 0.15--0.74; differences under about 0.15 may be chance.
+\item \textbf{Stratified SA-BENCH subset.} The 200-image subset is balanced across score levels by design, so the score-distribution comparison shows the models compressing a deliberately wide range, not the natural distribution of scores.
+\item \textbf{Scope.} We tested the cheaper commercial models, not the flagships; stage~1 used about half of the SA-BENCH training set; and the proposal's pairwise training, photo-twin invariance loss and anchor-bank scoring were not implemented within the compute budget.
+\item \textbf{Q3 is only partly answered.} The photo-source shortcut and the models' generosity towards polished photos suggest that judges partly rate the photograph. We built 13 photo ``twins'' per real photo (same room, changed exposure, blur, noise, crop, white balance, and an amateurising and an enhancing edit), but have not yet run the judges on them. That test is the most direct answer to Q3 and is our next step.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+Commercial VLMs are weak judges of AI-generated interiors: they miss rendering errors, cannot judge lighting and compress their answers into 3 and 4. On real photos they agree with lay people about as well as one extra person, partly through a photo-source shortcut, and they judge far better when comparing two rooms than when rating one. A small open model, Qwen3-VL-4B with two stages of LoRA fine-tuning on one GPU, outperforms all four commercial models on both AI-generated rooms and held-out real photos. Training on AI-generated rooms alone does not transfer to real photos and can even harm the model; a short stage on about a hundred real photos repairs it. Whether these judges rate the room or the camera remains open, and the photo-twin test is designed to answer it.
+
+\paragraph{Team contributions.}
+Swanand Pande collected the real photos, built the training data (soft labels and score-only fine-tuning data), the human-ceiling analysis, the photo twins and the training scripts. Shammy Kumar ran the commercial-model benchmark (evidence prompt, pairwise judging in both orders, calibration) and all RoomRank-4B training and evaluation on Colab. Prajna Bhat led the real-photo dataset and the human rating study.
+
+\begin{thebibliography}{99}\small
+\bibitem{sabench} Y.~Gao, Song, Fei, Li, Yang. Beyond Pixels: Benchmarking and Reward-Based Assessing Framework for Visual Spatial Aesthetics (SA-BENCH / SA-IQA). arXiv:2512.05098, 2025.
+\bibitem{idesign} A.~\c{C}elen et al. I-Design: Personalized LLM Interior Designer. arXiv:2404.02838, 2024.
+\bibitem{flairgpt} FlairGPT: Repurposing LLMs for Interior Designs. arXiv:2501.04648, 2025.
+\bibitem{dart} Yang, Wang, Mou. Mind the Couch! Eliciting MLLM Reasoning in Interior Design via Weak-to-Strong Task Vector Injection. arXiv:2608.23242, 2026.
+\bibitem{mllmjudge} D.~Chen et al. MLLM-as-a-Judge: Assessing Multimodal LLM-as-a-Judge with Vision-Language Benchmark. ICML, 2024. arXiv:2402.04788.
+\bibitem{rankbutnotscore} Kumar et al. VLM Judges Can Rank but Cannot Score. arXiv:2604.25235, 2026.
+\bibitem{visjudge} Xie et al. VisJudge-Bench: Aesthetics and Quality Assessment of Visualizations. ICLR, 2026. arXiv:2510.22373.
+\bibitem{beauty} Grandas et al. Beauty is in the AI of the Beholder: MLLMs Systematically Overrate Facial Attractiveness. arXiv:2609.02512, 2026.
+\bibitem{persuasion} Cherep et al. Visual Persuasion: What Influences Decisions of VLMs? ICML, 2026. arXiv:2602.15278.
+\bibitem{qbench} H.~Wu et al. Q-Bench: A Benchmark for General-Purpose Foundation Models on Low-level Vision. ICLR, 2024. arXiv:2309.14181.
+\bibitem{qalign} H.~Wu et al. Q-Align: Teaching LMMs for Visual Scoring via Discrete Text-Defined Levels. ICML, 2024. arXiv:2312.17090.
+\bibitem{deqa} Z.~You et al. Teaching Large Language Models to Regress Accurate Image Quality Scores using Score Distribution (DeQA-Score). CVPR, 2025. arXiv:2501.11561.
+\bibitem{compare2score} H.~Zhu et al. Adaptive Image Quality Assessment via Teaching Large Multimodal Model to Compare (Compare2Score). NeurIPS, 2024. arXiv:2405.19298.
+\bibitem{lora} E.~J.~Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR, 2022. arXiv:2106.09685.
+\bibitem{qwen3vl} Qwen Team. Qwen3-VL technical report and model card, \url{https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct}, 2025.
+\bibitem{vessel} E.~A.~Vessel, N.~Maurer, A.~H.~Denker, G.~G.~Starr. Stronger shared taste for natural aesthetic domains than for artifacts of human culture. Cognition 179:121--131, 2018.
+\end{thebibliography}
+
+\end{document}

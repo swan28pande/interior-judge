@@ -50,7 +50,7 @@ Pick the best by validation SRCC, train once on all of SA-BENCH train with it, t
 ## Colab (L4 or A100; a T4 has no bf16 and will be slow)
 
 ```bash
-git clone <repo> && cd cps
+git clone <repo> cps && cd cps/code   # the code lives in code/
 pip install -e . -r training/requirements.txt
 
 judge download-sa-bench                   # all SA-BENCH images (~18k, several GB)

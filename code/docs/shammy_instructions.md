@@ -24,7 +24,7 @@ The full RoomRank method (pairwise training, twin-invariance loss, anchor-bank s
 ### On your laptop (frontier API runs)
 
 ```bash
-git clone <repo> && cd cps
+git clone <repo> cps && cd cps/code   # the code lives in code/
 uv sync
 cp .env.example .env      # then fill in OPENROUTER_API_KEY (Swanand's key, shared privately)
 git pull --rebase         # always, before you start and before editing TASKS.md
@@ -224,7 +224,7 @@ drive.mount('/content/drive')
 ```bash
 # Cell 2: code + dependencies (the repo is private: use a GitHub personal access token with read access)
 !git clone https://<github-token>@github.com/swan28pande/interior-judge.git /content/cps
-%cd /content/cps
+%cd /content/cps/code
 !pip install -q -e . -r training/requirements.txt
 !nvidia-smi
 ```
@@ -478,7 +478,7 @@ Pull first (`git pull --rebase`). For partial work, leave `[ ]` and add `(in pro
 | Validation SRCC rises then falls | overfitting | expected; `best/` already keeps the peak. Report the step it was reached at |
 | Predictions all about 3.5 | model hasn't learned the scale yet | normal early on; if it persists at the end, check the soft labels (`soft_label` sums to 1, varies across images) |
 | `test images in training data` assertion | the split or ratings changed | don't bypass it. `git pull` and rerun `judge build-sft`; if it persists, tell Swanand |
-| `FileNotFoundError` for an image | run from outside the repo root, or SA-BENCH not downloaded | `%cd /content/cps`; `judge download-sa-bench`; rerun `judge build-sft` (it skips missing images) |
+| `FileNotFoundError` for an image | run from outside the repo root, or SA-BENCH not downloaded | `%cd /content/cps/code`; `judge download-sa-bench`; rerun `judge build-sft` (it skips missing images) |
 | `config.json differs` from `judge run --exp` | prompt or manifest changed since the folder was made | intended: one folder = one frozen setup. Start a `_v2` folder |
 | OpenRouter 429 / empty replies | rate limit | rerun the same command: runs are resumable, and done items are skipped |
 | Colab disconnects mid-run | session limit | rerun the same command with `--resume` (needs `--out` on Drive); it continues from the last 50-step checkpoint |
